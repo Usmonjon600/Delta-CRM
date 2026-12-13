@@ -9,6 +9,7 @@ export interface Translations {
     dashboard: string;
     employees: string;
     clients: string;
+    messages: string;
     finance: string;
     settings: string;
     collapse: string;
@@ -23,6 +24,8 @@ export interface Translations {
     employeesSubtitle: string;
     clientsTitle: string;
     clientsSubtitle: string;
+    messagesTitle: string;
+    messagesSubtitle: string;
     financeTitle: string;
     financeSubtitle: string;
     settingsTitle: string;
@@ -125,6 +128,12 @@ export interface Translations {
       blocked: string;
     };
   };
+  messages: {
+    heading: string;
+    description: string;
+    placeholder: string;
+    sendBtn: string;
+  };
 }
 
 export const TRANSLATIONS: Record<Language, Translations> = {
@@ -137,6 +146,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       dashboard: 'Dashboard',
       employees: 'Xodimlar Reestri',
       clients: 'Mijozlar Bazasi',
+      messages: 'Xabarlar / Aloqa markazi',
       finance: 'Moliya',
       settings: 'Sozlamalar',
       collapse: 'Menyuni yig‘ish',
@@ -151,6 +161,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       employeesSubtitle: 'Xodimlar, balans, bedjik va ish faoliyati boshqaruvi',
       clientsTitle: 'MIJOZLAR BAZASI',
       clientsSubtitle: 'Mijozlar ro‘yxati, hisob-kitoblar va qarzlar boshqaruvi',
+      messagesTitle: 'Xabarlar / Aloqa markazi',
+      messagesSubtitle: 'Operator va kassa bo‘limi bilan tezkor ichki xabar almashish',
       financeTitle: 'Moliya',
       financeSubtitle: 'Kassa, shartnomalar va xarajatlar nazorati',
       settingsTitle: 'Sozlamalar',
@@ -254,6 +266,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         blocked: 'Sizning hisobingiz bloklangan. Administratorga murojaat qiling.',
       },
     },
+    messages: {
+      heading: 'Xabarlar / Aloqa markazi',
+      description: 'Operator va kassa bo‘limi bilan tezkor ichki xabar almashish',
+      placeholder: 'Xabar yozing...',
+      sendBtn: 'Yuborish',
+    },
   },
   en: {
     brand: {
@@ -264,6 +282,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       dashboard: 'Dashboard',
       employees: 'Employees Registry',
       clients: 'Clients Database',
+      messages: 'Messages / Communication',
       finance: 'Finance',
       settings: 'Settings',
       collapse: 'Collapse menu',
@@ -278,6 +297,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       employeesSubtitle: 'Staff, balance, badges and work activity management',
       clientsTitle: 'CLIENTS DATABASE',
       clientsSubtitle: 'Client directory, balances and debt management',
+      messagesTitle: 'Messages / Communication Center',
+      messagesSubtitle: 'Instant internal messaging with Operator and Cashier teams',
       financeTitle: 'Finance',
       financeSubtitle: 'Cashflow, contracts and expense control',
       settingsTitle: 'Settings',
@@ -381,6 +402,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         blocked: 'Your account is blocked. Please contact the administrator.',
       },
     },
+    messages: {
+      heading: 'Messages / Communication Center',
+      description: 'Instant internal messaging with Operator and Cashier teams',
+      placeholder: 'Type a message...',
+      sendBtn: 'Send',
+    },
   },
   ru: {
     brand: {
@@ -391,6 +418,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       dashboard: 'Дашборд',
       employees: 'Реестр сотрудников',
       clients: 'База клиентов',
+      messages: 'Сообщения / Центр связи',
       finance: 'Финансы',
       settings: 'Настройки',
       collapse: 'Свернуть меню',
@@ -405,6 +433,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       employeesSubtitle: 'Управление персоналом, балансом, бейджами и активностью',
       clientsTitle: 'БАЗА КЛИЕНТОВ',
       clientsSubtitle: 'Список клиентов, взаиморасчёты и управление задолженностью',
+      messagesTitle: 'Сообщения / Центр связи',
+      messagesSubtitle: 'Быстрый внутренний обмен сообщениями с операторами и кассой',
       financeTitle: 'Финансы',
       financeSubtitle: 'Контроль кассы, договоров и расходов',
       settingsTitle: 'Настройки',
@@ -507,6 +537,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         invalidPin: 'Введён неверный PIN-код.',
         blocked: 'Ваш аккаунт заблокирован. Обратитесь к администратору.',
       },
+    },
+    messages: {
+      heading: 'Сообщения / Центр связи',
+      description: 'Быстрый внутренний обмен сообщениями с операторами и кассой',
+      placeholder: 'Напишите сообщение...',
+      sendBtn: 'Отправить',
     },
   },
 };

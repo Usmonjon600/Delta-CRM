@@ -5,6 +5,7 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   Settings,
   Users,
   Wallet,
@@ -17,6 +18,7 @@ export type NavSection =
   | 'dashboard'
   | 'employees'
   | 'applications'
+  | 'messages'
   | 'finance'
   | 'settings';
 
@@ -46,6 +48,7 @@ export function Sidebar({
     { id: 'dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
     { id: 'employees', label: t.nav.employees, icon: Users },
     { id: 'applications', label: t.nav.clients, icon: FileText },
+    { id: 'messages', label: t.nav.messages, icon: MessageSquare },
     { id: 'finance', label: t.nav.finance, icon: Wallet },
     { id: 'settings', label: t.nav.settings, icon: Settings },
   ];
@@ -65,12 +68,12 @@ export function Sidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-slate-200/90 bg-white transition-all duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex h-screen shrink-0 flex-col justify-between border-r border-slate-200/90 bg-white transition-all duration-200 lg:sticky lg:top-0 lg:translate-x-0 ${
           collapsed ? 'lg:w-20' : 'lg:w-64'
         } w-64 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div
-          className={`flex h-[73px] items-center border-b border-slate-200/80 ${
+          className={`flex h-[73px] shrink-0 items-center border-b border-slate-200/80 ${
             collapsed ? 'justify-center px-2' : 'justify-between px-4'
           }`}
         >
@@ -88,7 +91,7 @@ export function Sidebar({
           )}
         </div>
 
-        <nav className="flex-1 space-y-1.5 px-3 py-5" aria-label="Asosiy menyu">
+        <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-5" aria-label="Asosiy menyu">
           {!collapsed && (
             <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
               {t.nav.menuTitle}
@@ -127,7 +130,7 @@ export function Sidebar({
           })}
         </nav>
 
-        <div className="space-y-2 border-t border-slate-100 p-3">
+        <div className="mt-auto shrink-0 space-y-2 border-t border-slate-100 p-3">
           {onLogout && (
             <button
               type="button"

@@ -165,3 +165,46 @@ html.dark svg line[stroke="#e2e8f0"] {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  aside,
+  header,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  [data-print-single="true"] {
+    display: flex !important;
+    justify-content: center !important;
+  }
+
+  [data-print-single="true"] article:not([data-print-target="true"]) {
+    display: none !important;
+  }
+
+  [data-print-single="true"] article[data-print-target="true"] {
+    width: 380px !important;
+    max-width: 100% !important;
+    box-shadow: none !important;
+  }
+
+  article {
+    break-inside: avoid;
+  }
+}
