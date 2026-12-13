@@ -8,17 +8,18 @@ import {
   Search,
 } from 'lucide-react';
 import type { Employee, EmployeeStatus } from '../../types/employees';
-import { EmployeeFormModal, EmployeeInspectModal } from './EmployeeModal';
+import {
+  EmployeeFormModal,
+  type EmployeeFormPayload,
+  EmployeeInspectModal,
+} from './EmployeeModal';
 
 interface EmployeesTabProps {
   employees: Employee[];
-  onAddEmployee: (
-    data: Omit<Employee, 'id' | 'ipAddress' | 'lastSeen'>
-  ) => void;
-  onUpdateEmployee: (
-    id: string,
-    data: Omit<Employee, 'id' | 'ipAddress' | 'lastSeen'>
-  ) => void;
+  nextCode: string;
+  onAddEmployee: (data: EmployeeFormPayload) => void;
+  onUpdateEmployee: (id: string, data: EmployeeFormPayload) => void;
+  onDeleteEmployee: (id: string) => void;
   onToggleBlock: (id: string) => void;
 }
 
@@ -31,17 +32,16 @@ const STATUS_STYLES: Record<EmployeeStatus, string> = {
 
 const ROLE_STYLES: Record<string, string> = {
   ADMIN: 'bg-emerald-600 text-white',
-  VISA_EXPERT: 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200',
-  EDU_CONSULTANT: 'bg-teal-50 text-teal-800 ring-1 ring-teal-200',
   CASHIER: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200',
   OPERATOR: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200',
-  TEACHER: 'bg-sky-50 text-sky-800 ring-1 ring-sky-200',
 };
 
 export function EmployeesTab({
   employees,
+  nextCode,
   onAddEmployee,
   onUpdateEmployee,
+  onDeleteEmployee,
   onToggleBlock,
 }: EmployeesTabProps) {
   const [search, setSearch] = useState('');
@@ -122,7 +122,15 @@ export function EmployeesTab({
                   >
                     <td className="px-6 py-4">
                       <div className="relative inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 ring-2 ring-white">
-                        {initials}
+                        {emp.avatarUrl ? (
+                          <img
+                            src={emp.avatarUrl}
+                            alt={emp.fullName}
+                            className="h-full w-full rounded-full object-cover"
+                          />
+                        ) : (
+                          initials
+                        )}
                         <span
                           className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-white ${
                             emp.status === 'ONLINE'
@@ -140,7 +148,7 @@ export function EmployeesTab({
                     <td className="px-4 py-4">
                       <p className="font-semibold text-slate-900">{emp.fullName}</p>
                       <p className="mt-0.5 font-mono text-xs text-slate-500">
-                        {emp.code} · {emp.phone}
+                        {emp.code} · {emp.login}
                       </p>
                     </td>
 
@@ -218,7 +226,10 @@ export function EmployeesTab({
 
       {(isAddOpen || editingEmployee) && (
         <EmployeeFormModal
+          key={editingEmployee?.id ?? 'new'}
           employee={editingEmployee}
+          existingLogins={employees.map((e) => e.login)}
+          nextCode={nextCode}
           onClose={() => {
             setIsAddOpen(false);
             setEditingEmployee(null);
@@ -229,6 +240,11 @@ export function EmployeesTab({
             } else {
               onAddEmployee(data);
             }
+            setIsAddOpen(false);
+            setEditingEmployee(null);
+          }}
+          onDelete={(id) => {
+            onDeleteEmployee(id);
             setIsAddOpen(false);
             setEditingEmployee(null);
           }}

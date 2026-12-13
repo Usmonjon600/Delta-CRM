@@ -1,122 +1,292 @@
 import { useState } from 'react';
-import { Globe, Phone, Send, Shield, UserCheck, X } from 'lucide-react';
-import type { Employee, EmployeeRole, EmployeeStatus } from '../../types/employees';
+import {
+  Camera,
+  Eye,
+  EyeOff,
+  Globe,
+  ScanFace,
+  Shield,
+  Trash2,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import type {
+  Employee,
+  EmployeeRole,
+  EmployeeStatus,
+  SalaryType,
+} from '../../types/employees';
 import { formatCurrency } from '../../utils/formatters';
+
+export type EmployeeFormPayload = {
+  id?: string;
+  fullName: string;
+  login: string;
+  password: string;
+  role: EmployeeRole;
+  department: Employee['department'];
+  salaryType: SalaryType;
+  salaryValue: number;
+  baseSalary: number;
+  pinCode: string;
+  workStart: string;
+  workEnd: string;
+  avatarUrl?: string;
+  faceIdUrl?: string;
+  status: EmployeeStatus;
+};
 
 interface EmployeeFormModalProps {
   employee: Employee | null;
+  existingLogins: string[];
+  nextCode: string;
   onClose: () => void;
-  onSave: (data: Omit<Employee, 'id' | 'ipAddress' | 'lastSeen'> & { id?: string }) => void;
+  onSave: (data: EmployeeFormPayload) => void;
+  onDelete?: (id: string) => void;
 }
 
-const ROLE_OPTIONS: { value: EmployeeRole; label: string }[] = [
-  { value: 'ADMIN', label: 'ADMIN' },
-  { value: 'VISA_EXPERT', label: 'VISA_EXPERT' },
-  { value: 'EDU_CONSULTANT', label: 'EDU_CONSULTANT' },
-  { value: 'CASHIER', label: 'CASHIER' },
-  { value: 'OPERATOR', label: 'OPERATOR' },
-  { value: 'TEACHER', label: 'TEACHER' },
+const ROLE_OPTIONS: { value: EmployeeRole; label: string; department: Employee['department'] }[] = [
+  { value: 'ADMIN', label: 'Admin', department: 'Boshqaruv' },
+  { value: 'OPERATOR', label: 'Operator', department: 'Edu' },
+  { value: 'CASHIER', label: 'Kassir (Cashier)', department: 'Boshqaruv' },
 ];
 
-const STATUS_OPTIONS: { value: EmployeeStatus; label: string }[] = [
-  { value: 'ONLINE', label: 'ONLINE' },
-  { value: 'ACTIVE', label: 'ACTIVE' },
-  { value: 'OFFLINE', label: 'OFFLINE' },
-  { value: 'BLOCKED', label: 'BLOCKED' },
-];
+function readFileAsDataUrl(
+  file: File,
+  callback: (dataUrl: string) => void
+) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (typeof reader.result === 'string') {
+      callback(reader.result);
+    }
+  };
+  reader.readAsDataURL(file);
+}
 
 export function EmployeeFormModal({
   employee,
+  existingLogins,
+  nextCode,
   onClose,
   onSave,
+  onDelete,
 }: EmployeeFormModalProps) {
+  const isEditing = Boolean(employee);
+
   const [fullName, setFullName] = useState(employee?.fullName ?? '');
-  const [code, setCode] = useState(
-    () => employee?.code ?? `DLT-${Math.floor(110 + Math.random() * 880)}`
-  );
+  const [login, setLogin] = useState(employee?.login ?? '');
+  const [password, setPassword] = useState(employee?.password ?? '');
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<EmployeeRole>(employee?.role ?? 'OPERATOR');
-  const [department, setDepartment] = useState<Employee['department']>(
-    employee?.department ?? 'Edu'
+  const [salaryType, setSalaryType] = useState<SalaryType>(
+    employee?.salaryType ?? 'fixed'
   );
-  const [phone, setPhone] = useState(employee?.phone ?? '+998 90 ');
-  const [telegram, setTelegram] = useState(employee?.telegram ?? '@');
-  const [baseSalary, setBaseSalary] = useState(
-    String(employee?.baseSalary ?? 6_000_000)
+  const [salaryValue, setSalaryValue] = useState(() =>
+    employee ? String(employee.salaryValue) : '6000000'
   );
-  const [status, setStatus] = useState<EmployeeStatus>(
-    employee?.status ?? 'ACTIVE'
+  const [pinCode, setPinCode] = useState(employee?.pinCode ?? '');
+  const [workStart, setWorkStart] = useState(employee?.workStart ?? '09:00');
+  const [workEnd, setWorkEnd] = useState(employee?.workEnd ?? '18:00');
+  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(
+    employee?.avatarUrl
   );
+  const [faceIdUrl, setFaceIdUrl] = useState<string | undefined>(
+    employee?.faceIdUrl
+  );
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSalaryTypeChange = (nextType: SalaryType) => {
+    setSalaryType(nextType);
+    if (nextType === 'percent' && Number(salaryValue) > 100) {
+      setSalaryValue('15');
+    } else if (nextType === 'fixed' && Number(salaryValue) <= 100) {
+      setSalaryValue('6000000');
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || !code.trim()) return;
+    setError(null);
+
+    const trimmedName = fullName.trim();
+    const trimmedLogin = login.trim();
+    const trimmedPassword = password.trim();
+    const numericSalary = Number(salaryValue);
+
+    if (!trimmedName) {
+      setError("To'liq Ism (Legal Name) kiritilishi shart.");
+      return;
+    }
+
+    if (!trimmedLogin) {
+      setError('Login (Email yoki Username) kiritilishi shart.');
+      return;
+    }
+
+    const normalizedLogin = trimmedLogin.toLowerCase();
+    const duplicateLogin = existingLogins.some(
+      (existing) =>
+        existing.toLowerCase() === normalizedLogin &&
+        existing.toLowerCase() !== employee?.login.toLowerCase()
+    );
+    if (duplicateLogin) {
+      setError('Ushbu login tizimda allaqachon mavjud. Boshqa login kiriting.');
+      return;
+    }
+
+    if (!trimmedPassword || trimmedPassword.length < 4) {
+      setError("Tizim paroli kamida 4 ta belgidan iborat bo'lishi kerak.");
+      return;
+    }
+
+    if (!Number.isFinite(numericSalary) || numericSalary <= 0) {
+      setError(
+        salaryType === 'fixed'
+          ? "Boshlang'ich maosh miqdorini to'g'ri kiriting."
+          : 'Foiz qiymatini (1–100%) kiriting.'
+      );
+      return;
+    }
+
+    if (salaryType === 'percent' && numericSalary > 100) {
+      setError('Foiz qiymati 100% dan oshmasligi kerak.');
+      return;
+    }
+
+    const trimmedPin = pinCode.trim();
+    if (trimmedPin && !/^\d{4}$/.test(trimmedPin)) {
+      setError("Maxsus PIN-KOD aniq 4 ta raqamdan iborat bo'lishi kerak.");
+      return;
+    }
+
+    const selectedRoleMeta = ROLE_OPTIONS.find((r) => r.value === role);
+    const department = selectedRoleMeta?.department ?? 'Edu';
+
     onSave({
       id: employee?.id,
-      fullName: fullName.trim(),
-      code: code.trim().toUpperCase(),
+      fullName: trimmedName,
+      login: trimmedLogin,
+      password: trimmedPassword,
       role,
       department,
-      phone: phone.trim(),
-      telegram: telegram.trim(),
-      baseSalary: Math.max(0, Number(baseSalary) || 0),
-      bonusXp: employee?.bonusXp ?? 500,
-      status,
+      salaryType,
+      salaryValue: numericSalary,
+      baseSalary: salaryType === 'fixed' ? numericSalary : 0,
+      pinCode: trimmedPin || '7777',
+      workStart: workStart || '09:00',
+      workEnd: workEnd || '18:00',
+      avatarUrl,
+      faceIdUrl,
+      status: employee?.status ?? 'ACTIVE',
     });
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <h3 className="text-base font-bold text-slate-900">
-            {employee ? 'Xodim ma’lumotlarini tahrirlash' : 'Yangi xodim qo‘shish'}
-          </h3>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs">
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        {/* Modal Header */}
+        <div className="flex items-center justify-between border-b-2 border-emerald-500 px-6 py-4">
+          <div>
+            <h3 className="text-lg font-bold tracking-wide text-emerald-700 uppercase">
+              {isEditing ? 'XODIMNI TAHRIRLASH' : "YANGI XODIM QO'SHISH"}
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Unikal ID:{' '}
+              <span className="font-mono font-semibold text-slate-700">
+                {employee?.code ?? nextCode}
+              </span>
+            </p>
+          </div>
+
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            aria-label="Modalni yopish"
+            className="cursor-pointer rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-6">
+        <form noValidate onSubmit={handleSubmit} className="space-y-5 p-6">
+          {error && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+              {error}
+            </div>
+          )}
+
+          {/* 2-Column Grid */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
-                F.I.O.
+            {/* 1. To'liq Ism */}
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                To'liq Ism (Legal Name) <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Masalan: Jasur Toshmatov"
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                placeholder="Masalan: Jasurbek Alimov"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
               />
             </div>
 
+            {/* 2. Login */}
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
-                ID / Kod
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Login (Email yoki Username) <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 required
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                value={login}
+                onChange={(e) => setLogin(e.target.value)}
+                placeholder="Masalan: jasur@delta.uz"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
               />
             </div>
 
+            {/* 3. Tizim Paroli */}
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
-                Roli
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Tizim Paroli <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Kamida 4 ta belgi"
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-10 pl-3.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Parolni yashirish' : "Parolni ko'rsatish"}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-slate-400 hover:text-slate-700"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* 4. Xizmat Roli */}
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Xizmat Roli <span className="text-rose-500">*</span>
               </label>
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as EmployeeRole)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                className="w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
               >
                 {ROLE_OPTIONS.map((r) => (
                   <option key={r.value} value={r.value}>
@@ -126,93 +296,259 @@ export function EmployeeFormModal({
               </select>
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
-                Telefon
-              </label>
-              <input
-                type="text"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
-                Telegram
-              </label>
-              <input
-                type="text"
-                value={telegram}
-                onChange={(e) => setTelegram(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
-                Asosiy maosh (so‘m)
-              </label>
-              <input
-                type="number"
-                min={0}
-                step={100000}
-                value={baseSalary}
-                onChange={(e) => setBaseSalary(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
-                Yo‘nalish / Bo‘lim
-              </label>
-              <select
-                value={department}
-                onChange={(e) =>
-                  setDepartment(e.target.value as Employee['department'])
-                }
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
-              >
-                <option value="Edu">Edu</option>
-                <option value="Visa">Visa</option>
-                <option value="Boshqaruv">Boshqaruv</option>
-              </select>
-            </div>
-
+            {/* 5. Ish haqi turi & qiymati */}
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
-                Holati
+              <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      Ish haqi turi (Foiz yoki Oylik)
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
+                      <button
+                        type="button"
+                        onClick={() => handleSalaryTypeChange('fixed')}
+                        className={`cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
+                          salaryType === 'fixed'
+                            ? 'bg-emerald-600 text-white shadow-2xs'
+                            : 'text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        Oylik (Fixed Maosh)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSalaryTypeChange('percent')}
+                        className={`cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
+                          salaryType === 'percent'
+                            ? 'bg-emerald-600 text-white shadow-2xs'
+                            : 'text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        Foiz (%)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      {salaryType === 'fixed'
+                        ? "Boshlang'ich Maosh (UZS)"
+                        : 'Foyda / Sotuvdan Foiz (%)'}{' '}
+                      <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        max={salaryType === 'percent' ? 100 : undefined}
+                        step="any"
+                        value={salaryValue}
+                        onChange={(e) => setSalaryValue(e.target.value)}
+                        placeholder={
+                          salaryType === 'fixed' ? '6000000' : '15'
+                        }
+                        className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-14 pl-3.5 text-sm font-semibold text-slate-900 tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                      />
+                      <span className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                        {salaryType === 'fixed' ? "so'm" : '%'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 6. Maxsus PIN-KOD */}
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Maxsus PIN-KOD
               </label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as EmployeeStatus)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
-              >
-                {STATUS_OPTIONS.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={pinCode}
+                onChange={(e) =>
+                  setPinCode(e.target.value.replace(/\D/g, '').slice(0, 4))
+                }
+                placeholder="masalan: 7777"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm tracking-widest text-slate-900 outline-none placeholder:tracking-normal placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+              />
+            </div>
+
+            {/* 7 & 8. Ish Boshlash & Ish Yakunlash */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Ish Boshlash (Start)
+                </label>
+                <input
+                  type="time"
+                  value={workStart}
+                  onChange={(e) => setWorkStart(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Ish Yakunlash (End)
+                </label>
+                <input
+                  type="time"
+                  value={workEnd}
+                  onChange={(e) => setWorkEnd(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                />
+              </div>
+            </div>
+
+            {/* 9. Avatar Rasm */}
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Avatar Rasm
+              </label>
+              <div className="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-3">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt="Avatar preview"
+                    className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-emerald-500/30"
+                  />
+                ) : (
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                    <Camera className="h-5 w-5" />
+                  </div>
+                )}
+
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                  <label className="cursor-pointer rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50">
+                    Rasm tanlash
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          readFileAsDataUrl(file, setAvatarUrl);
+                        }
+                      }}
+                    />
+                  </label>
+                  {avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setAvatarUrl(undefined)}
+                      className="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
+                      title="O'chirish"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 10. Face ID Scan */}
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Face ID Scan
+              </label>
+              <div className="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-3">
+                {faceIdUrl ? (
+                  <img
+                    src={faceIdUrl}
+                    alt="Face ID preview"
+                    className="h-11 w-11 shrink-0 rounded-xl object-cover ring-2 ring-emerald-500/30"
+                  />
+                ) : (
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                    <ScanFace className="h-5 w-5" />
+                  </div>
+                )}
+
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                  <label className="cursor-pointer rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50">
+                    {faceIdUrl ? 'Yangilash' : 'Face ID yuklash'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          readFileAsDataUrl(file, setFaceIdUrl);
+                        }
+                      }}
+                    />
+                  </label>
+                  {faceIdUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setFaceIdUrl(undefined)}
+                      className="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
+                      title="O'chirish"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="cursor-pointer rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-            >
-              Bekor qilish
-            </button>
+          {/* Full-width Submit & Delete Buttons */}
+          <div className="space-y-2.5 pt-2">
             <button
               type="submit"
-              className="cursor-pointer rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700"
+              className="w-full cursor-pointer rounded-xl bg-emerald-600 py-3 text-sm font-bold tracking-wide text-white uppercase shadow-md shadow-emerald-600/20 transition-all hover:bg-emerald-700 active:scale-[0.99]"
             >
-              {employee ? 'Saqlash' : 'Qo‘shish'}
+              {isEditing ? "O'ZGARISHLARNI SAQLASH" : "BAZAGA QO'SHISH"}
             </button>
+
+            {isEditing && employee && onDelete && !confirmingDelete && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setConfirmingDelete(true);
+                }}
+                className="w-full cursor-pointer rounded-xl border border-rose-400 bg-rose-50/70 py-3 text-sm font-bold tracking-wide text-rose-600 uppercase transition-all hover:bg-rose-100 active:scale-[0.99]"
+              >
+                XODIMNI TIZIMDAN O'CHIRISH
+              </button>
+            )}
+
+            {isEditing && employee && onDelete && confirmingDelete && (
+              <div className="rounded-xl border border-rose-300 bg-rose-50 p-4">
+                <p className="text-center text-xs font-semibold text-rose-800">
+                  Haqiqatan ham <span className="font-bold">{employee.fullName}</span> ({employee.code}) xodimini tizimdan butunlay o‘chirmoqchimisiz?
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingDelete(false)}
+                    className="cursor-pointer rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Bekor qilish
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onDelete(employee.id);
+                    }}
+                    className="cursor-pointer rounded-xl bg-rose-600 py-2 text-xs font-bold text-white uppercase shadow-xs hover:bg-rose-700"
+                  >
+                    Ha, o‘chirish
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </form>
       </div>
@@ -239,7 +575,7 @@ export function EmployeeInspectModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
           </button>
@@ -247,17 +583,27 @@ export function EmployeeInspectModal({
 
         <div className="space-y-4 p-6">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-base font-bold text-emerald-700">
-              {employee.fullName
-                .split(' ')
-                .slice(0, 2)
-                .map((n) => n[0])
-                .join('')}
-            </div>
+            {employee.avatarUrl ? (
+              <img
+                src={employee.avatarUrl}
+                alt={employee.fullName}
+                className="h-12 w-12 rounded-full object-cover ring-2 ring-emerald-200"
+              />
+            ) : (
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-base font-bold text-emerald-700">
+                {employee.fullName
+                  .split(' ')
+                  .slice(0, 2)
+                  .map((n) => n[0])
+                  .join('')}
+              </div>
+            )}
             <div>
-              <p className="text-base font-bold text-slate-900">{employee.fullName}</p>
+              <p className="text-base font-bold text-slate-900">
+                {employee.fullName}
+              </p>
               <p className="text-xs font-medium text-slate-500">
-                {employee.code} · {employee.role}
+                {employee.code} · {employee.role} · Login: {employee.login}
               </p>
             </div>
           </div>
@@ -282,30 +628,26 @@ export function EmployeeInspectModal({
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-slate-500">
-                <Phone className="h-4 w-4 text-emerald-600" />
-                Telefon:
+              <span className="text-slate-500">Ish vaqti:</span>
+              <span className="font-medium text-slate-800">
+                {employee.workStart} – {employee.workEnd}
               </span>
-              <span className="font-medium text-slate-800">{employee.phone}</span>
             </div>
-            {employee.telegram && (
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2 text-slate-500">
-                  <Send className="h-4 w-4 text-emerald-600" />
-                  Telegram:
-                </span>
-                <span className="font-medium text-emerald-700">
-                  {employee.telegram}
-                </span>
-              </div>
-            )}
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500">PIN-KOD:</span>
+              <span className="font-mono font-semibold text-slate-800">
+                {employee.pinCode}
+              </span>
+            </div>
             <div className="flex items-center justify-between border-t border-slate-200/70 pt-2">
               <span className="flex items-center gap-2 text-slate-500">
                 <Shield className="h-4 w-4 text-emerald-600" />
-                Asosiy maosh:
+                Ish haqi:
               </span>
               <span className="font-bold text-slate-900 tabular-nums">
-                {formatCurrency(employee.baseSalary)}
+                {employee.salaryType === 'fixed'
+                  ? formatCurrency(employee.salaryValue)
+                  : `${employee.salaryValue}% (Foydadan)`}
               </span>
             </div>
           </div>

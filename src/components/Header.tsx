@@ -1,4 +1,5 @@
-import { LayoutDashboard, Menu, Users } from 'lucide-react';
+import { FileText, LayoutDashboard, Menu, Settings, Users, Wallet } from 'lucide-react';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import type { NavSection } from './Sidebar';
 
 interface HeaderProps {
@@ -9,6 +10,14 @@ interface HeaderProps {
   onOpenMobileMenu: () => void;
 }
 
+const SECTION_ICON: Record<NavSection, typeof LayoutDashboard> = {
+  dashboard: LayoutDashboard,
+  employees: Users,
+  applications: FileText,
+  finance: Wallet,
+  settings: Settings,
+};
+
 export function Header({
   title,
   subtitle,
@@ -16,7 +25,7 @@ export function Header({
   activeSection,
   onOpenMobileMenu,
 }: HeaderProps) {
-  const Icon = activeSection === 'employees' ? Users : LayoutDashboard;
+  const Icon = SECTION_ICON[activeSection] ?? LayoutDashboard;
 
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur-xs">
@@ -50,11 +59,13 @@ export function Header({
 
         <div className="flex items-center gap-2.5">
           {periodLabel && (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-800">
+            <div className="hidden items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-800 sm:flex">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               <span>{periodLabel}</span>
             </div>
           )}
+
+          <LanguageSwitcher />
         </div>
       </div>
     </header>

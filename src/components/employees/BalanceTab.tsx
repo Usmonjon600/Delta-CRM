@@ -83,64 +83,70 @@ export function BalanceTab({
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                <th className="px-5 py-3.5">Xodim</th>
-                <th className="px-4 py-3.5 text-right">Keltirgan foydasi</th>
-                <th className="px-4 py-3.5 text-right">Olgan pullari</th>
-                <th className="px-4 py-3.5 text-right">Joriy balans</th>
-                <th className="px-4 py-3.5 text-right">Qarz (Loan)</th>
-                <th className="px-4 py-3.5 text-center">Hisobot</th>
-                <th className="px-4 py-3.5 text-right">Asosiy maosh</th>
-                <th className="px-4 py-3.5 text-center">Bonus / XP</th>
-                <th className="px-5 py-3.5 text-right">Payroll Actions</th>
+        <table className="w-full table-auto border-collapse text-left text-xs">
+          <thead>
+            <tr className="border-b border-slate-100 bg-slate-50/90 text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
+              <th className="px-2.5 py-3">Xodim</th>
+              <th className="px-2 py-3 text-right">Keltirgan foydasi</th>
+              <th className="px-2 py-3 text-right">Olgan pullari</th>
+              <th className="px-2 py-3 text-right">Joriy balans</th>
+              <th className="px-2 py-3 text-right">Qarz (Loan)</th>
+              <th className="px-1.5 py-3 text-center">Hisobot</th>
+              <th className="px-2 py-3 text-right">Asosiy maosh</th>
+              <th className="px-1.5 py-3 text-center">Bonus/XP</th>
+              <th className="px-2.5 py-3 text-right">To‘lov / Amallar</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {records.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="px-4 py-8 text-center text-sm text-slate-500">
+                  Xodimlar ro‘yxati bo‘sh.
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {records.map((rec) => (
+            ) : (
+              records.map((rec) => (
                 <tr
                   key={rec.employeeId}
                   className="transition-colors hover:bg-emerald-50/20"
                 >
-                  <td className="whitespace-nowrap px-5 py-4">
-                    <p className="font-semibold text-slate-900">
+                  <td className="px-2.5 py-3">
+                    <p className="truncate font-semibold text-slate-900">
                       {rec.employeeName}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-0.5 text-[10px] text-slate-500">
                       {rec.role} · <span className="font-mono">{rec.employeeCode}</span>
                     </p>
                   </td>
 
-                  <td className="whitespace-nowrap px-4 py-4 text-right">
+                  <td className="whitespace-nowrap px-2 py-3 text-right">
                     <p className="font-bold text-emerald-700 tabular-nums">
                       {formatCurrency(rec.profitBrought)}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
-                      Aylanma: {formatCurrency(rec.turnover, { compact: true })}
+                    <p className="mt-0.5 text-[10px] text-slate-400 tabular-nums">
+                      Ayl: {formatCurrency(rec.turnover, { compact: true })}
                     </p>
                   </td>
 
-                  <td className="whitespace-nowrap px-4 py-4 text-right font-semibold text-slate-800 tabular-nums">
+                  <td className="whitespace-nowrap px-2 py-3 text-right font-semibold text-slate-800 tabular-nums">
                     {formatCurrency(rec.moneyReceived)}
                   </td>
 
-                  <td className="whitespace-nowrap px-4 py-4 text-right font-bold text-emerald-700 tabular-nums">
+                  <td className="whitespace-nowrap px-2 py-3 text-right font-bold text-emerald-700 tabular-nums">
                     {formatCurrency(rec.currentBalance)}
                   </td>
 
-                  <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">
+                  <td className="whitespace-nowrap px-2 py-3 text-right tabular-nums">
                     {rec.loanAmount > 0 ? (
                       <span className="font-semibold text-rose-600">
                         {formatCurrency(rec.loanAmount)}
                       </span>
                     ) : (
-                      <span className="text-xs text-slate-400">0 so‘m</span>
+                      <span className="text-[11px] text-slate-400">0 so‘m</span>
                     )}
                   </td>
 
-                  <td className="whitespace-nowrap px-4 py-4 text-center">
+                  <td className="whitespace-nowrap px-1.5 py-3 text-center">
                     <button
                       type="button"
                       onClick={() =>
@@ -149,33 +155,33 @@ export function BalanceTab({
                           records: [rec],
                         })
                       }
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-amber-100 px-2.5 py-1.5 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-200"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-200"
                     >
-                      <FileText className="h-3.5 w-3.5" />
+                      <FileText className="h-3 w-3" />
                       PDF
                     </button>
                   </td>
 
-                  <td className="whitespace-nowrap px-4 py-4 text-right text-xs font-medium text-slate-600 tabular-nums">
-                    {formatCurrency(rec.baseSalary)}
+                  <td className="whitespace-nowrap px-2 py-3 text-right text-[11px] font-medium text-slate-600 tabular-nums">
+                    {rec.salaryType === 'fixed'
+                      ? formatCurrency(rec.salaryValue)
+                      : `${rec.salaryValue}%`}
                   </td>
 
-                  <td className="whitespace-nowrap px-4 py-4 text-center">
-                    <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                  <td className="whitespace-nowrap px-1.5 py-3 text-center">
+                    <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                       {rec.bonusXp} XP
                     </span>
                   </td>
 
-                  <td className="whitespace-nowrap px-5 py-4 text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      <span className="hidden rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600 xl:inline-block">
-                        Balansdan
-                      </span>
+                  <td className="whitespace-nowrap px-2.5 py-3 text-right">
+                    <div className="inline-flex items-center gap-1">
                       <input
                         type="number"
                         min={0}
                         step={50000}
                         placeholder="Summa"
+                        title="Balansdan to'lov summasi"
                         value={payInputs[rec.employeeId] ?? ''}
                         onChange={(e) =>
                           setPayInputs((prev) => ({
@@ -183,22 +189,22 @@ export function BalanceTab({
                             [rec.employeeId]: e.target.value,
                           }))
                         }
-                        className="w-24 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-emerald-500"
+                        className="w-16 rounded-lg border border-slate-200 px-1.5 py-1 text-[11px] text-slate-800 outline-none focus:border-emerald-500"
                       />
                       <button
                         type="button"
                         onClick={() => handlePaySubmit(rec.employeeId)}
-                        className="cursor-pointer rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+                        className="cursor-pointer rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-700"
                       >
                         TO‘LASH
                       </button>
                     </div>
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
       {pdfModal && (

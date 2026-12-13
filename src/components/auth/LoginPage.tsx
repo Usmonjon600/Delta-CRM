@@ -1,0 +1,233 @@
+import { useState } from 'react';
+import { Eye, EyeOff, KeyRound, Lock, LogIn, User } from 'lucide-react';
+import { useLanguage } from '../../i18n/LanguageContext';
+import {
+  loginWithCredentials,
+  loginWithPin,
+  type AuthErrorCode,
+  type AuthUser,
+} from '../../services/authService';
+import { DeltaMark } from '../BrandLogo';
+import { LanguageSwitcher } from '../LanguageSwitcher';
+
+interface LoginPageProps {
+  onLoginSuccess: (user: AuthUser) => void;
+}
+
+type LoginMode = 'credentials' | 'pin';
+
+export function LoginPage({ onLoginSuccess }: LoginPageProps) {
+  const { t } = useLanguage();
+  const [mode, setMode] = useState<LoginMode>('credentials');
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [pinCode, setPinCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const mapErrorMessage = (code: AuthErrorCode): string => {
+    switch (code) {
+      case 'EMPTY_FIELDS':
+        return t.auth.errors.emptyFields;
+      case 'INVALID_CREDENTIALS':
+        return t.auth.errors.invalidCredentials;
+      case 'INVALID_PIN':
+        return t.auth.errors.invalidPin;
+      case 'BLOCKED':
+        return t.auth.errors.blocked;
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    const result =
+      mode === 'credentials'
+        ? loginWithCredentials(login, password)
+        : loginWithPin(pinCode);
+
+    if (!result.ok) {
+      setError(mapErrorMessage(result.code));
+      return;
+    }
+
+    onLoginSuccess(result.user);
+  };
+
+  const handlePinChange = (rawValue: string) => {
+    const cleaned = rawValue.replace(/\D/g, '').slice(0, 4);
+    setPinCode(cleaned);
+    if (error) setError(null);
+
+    if (cleaned.length === 4) {
+      const result = loginWithPin(cleaned);
+      if (!result.ok) {
+        setError(mapErrorMessage(result.code));
+        setPinCode('');
+        return;
+      }
+      onLoginSuccess(result.user);
+    }
+  };
+
+  return (
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-10">
+      {/* Top-right 3-language switcher */}
+      <div className="fixed top-4 right-4 z-20 sm:top-6 sm:right-6">
+        <LanguageSwitcher />
+      </div>
+
+      {/* Centered Login Card */}
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl shadow-slate-200/60">
+        {/* Top Green Accent Bar */}
+        <div className="h-1.5 w-full bg-emerald-600" />
+
+        <div className="p-7 sm:p-8">
+          {/* Brand Logo & Title */}
+          <div className="flex flex-col items-center text-center">
+            <DeltaMark className="h-16 w-16" />
+            <h1 className="mt-3 text-xl font-extrabold tracking-tight text-slate-900">
+              DELTA <span className="text-emerald-600">Edu &amp; Visa</span>
+            </h1>
+            <p className="mt-1 text-xs font-medium text-slate-500">
+              {t.auth.systemSubtitle}
+            </p>
+          </div>
+
+          {/* 2-Mode Switch */}
+          <div
+            role="tablist"
+            aria-label="Kirish rejimi"
+            className="mt-6 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'credentials'}
+              onClick={() => {
+                setMode('credentials');
+                setError(null);
+              }}
+              className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${
+                mode === 'credentials'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              <User className="h-3.5 w-3.5" />
+              {t.auth.modeCredentials}
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'pin'}
+              onClick={() => {
+                setMode('pin');
+                setError(null);
+              }}
+              className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${
+                mode === 'pin'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              {t.auth.modePin}
+            </button>
+          </div>
+
+          {/* Form */}
+          <form noValidate onSubmit={handleSubmit} className="mt-6 space-y-4">
+            {error && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700"
+              >
+                {error}
+              </div>
+            )}
+
+            {mode === 'credentials' ? (
+              <>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    {t.auth.loginLabel}
+                  </label>
+                  <div className="relative">
+                    <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      autoComplete="username"
+                      value={login}
+                      onChange={(e) => setLogin(e.target.value)}
+                      placeholder={t.auth.loginPlaceholder}
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    {t.auth.passwordLabel}
+                  </label>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-10 pl-10 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-slate-400 hover:text-slate-700"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  {t.auth.pinLabel}
+                </label>
+                <div className="relative">
+                  <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    autoFocus
+                    value={pinCode}
+                    onChange={(e) => handlePinChange(e.target.value)}
+                    placeholder={t.auth.pinPlaceholder}
+                    className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3.5 pl-10 font-mono text-base tracking-[0.35em] text-slate-900 outline-none placeholder:font-sans placeholder:text-sm placeholder:tracking-normal placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                  />
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-md shadow-emerald-600/20 transition-all hover:bg-emerald-700 active:scale-[0.99]"
+            >
+              <LogIn className="h-4 w-4" />
+              {t.auth.submitBtn}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

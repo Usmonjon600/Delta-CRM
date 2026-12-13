@@ -1,14 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, X } from 'lucide-react';
 import type { PeriodType } from '../../types/dashboard';
 import type { Employee, EmployeePanelTab } from '../../types/employees';
 import {
-  getEmployeeActivities,
+  generateNextEmployeeCode,
   getEmployeeBalances,
+  getEmployeeWorkLogs,
   INITIAL_EMPLOYEES,
 } from '../../services/employeesService';
 import { ActivityTab } from './ActivityTab';
 import { BadgeTab } from './BadgeTab';
 import { BalanceTab } from './BalanceTab';
+import type { EmployeeFormPayload } from './EmployeeModal';
 import { EmployeesTab } from './EmployeesTab';
 
 const TABS: { id: EmployeePanelTab; label: string }[] = [
@@ -18,12 +21,100 @@ const TABS: { id: EmployeePanelTab; label: string }[] = [
   { id: 'activity', label: 'ISH FAOLIYATI' },
 ];
 
+const EMPLOYEES_STORAGE_KEY = 'delta_crm_employees_v1';
+const PAID_STORAGE_KEY = 'delta_crm_paid_adjustments_v1';
+
+function loadStoredEmployees(): Employee[] {
+  try {
+    const raw = localStorage.getItem(EMPLOYEES_STORAGE_KEY);
+    if (!raw) return INITIAL_EMPLOYEES;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return INITIAL_EMPLOYEES;
+    return parsed
+      .filter((item) => item && typeof item === 'object' && typeof item.id === 'string')
+      .map((item) => {
+        const base =
+          INITIAL_EMPLOYEES.find((d) => d.id === item.id || d.code === item.code) ??
+          INITIAL_EMPLOYEES[0];
+        return {
+          ...base,
+          ...item,
+          fullName:
+            typeof item.fullName === 'string' && item.fullName
+              ? item.fullName
+              : base.fullName,
+          code:
+            typeof item.code === 'string' && item.code ? item.code : base.code,
+          login:
+            typeof item.login === 'string' && item.login ? item.login : base.login,
+          password:
+            typeof item.password === 'string' && item.password
+              ? item.password
+              : base.password,
+          pinCode:
+            typeof item.pinCode === 'string' && item.pinCode
+              ? item.pinCode
+              : base.pinCode,
+          workStart:
+            typeof item.workStart === 'string' && item.workStart
+              ? item.workStart
+              : '09:00',
+          workEnd:
+            typeof item.workEnd === 'string' && item.workEnd
+              ? item.workEnd
+              : '18:00',
+        };
+      });
+  } catch {
+    return INITIAL_EMPLOYEES;
+  }
+}
+
+function loadStoredPaidAdjustments(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(PAID_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 export function EmployeesPanel() {
   const [activeTab, setActiveTab] = useState<EmployeePanelTab>('employees');
-  const [employees, setEmployees] = useState<Employee[]>(INITIAL_EMPLOYEES);
+  const [employees, setEmployees] = useState<Employee[]>(loadStoredEmployees);
   const [period, setPeriod] = useState<PeriodType>('daily');
   const [paidAdjustments, setPaidAdjustments] = useState<Record<string, number>>(
-    {}
+    loadStoredPaidAdjustments
+  );
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(EMPLOYEES_STORAGE_KEY, JSON.stringify(employees));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [employees]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PAID_STORAGE_KEY, JSON.stringify(paidAdjustments));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [paidAdjustments]);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const timer = window.setTimeout(() => setToastMessage(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [toastMessage]);
+
+  const nextCode = useMemo(
+    () => generateNextEmployeeCode(employees),
+    [employees]
   );
 
   const balanceRecords = useMemo(
@@ -31,29 +122,78 @@ export function EmployeesPanel() {
     [employees, period, paidAdjustments]
   );
 
-  const activityRecords = useMemo(
-    () => getEmployeeActivities(employees, period),
-    [employees, period]
+  const workLogs = useMemo(
+    () => getEmployeeWorkLogs(employees),
+    [employees]
   );
 
-  const handleAddEmployee = (
-    data: Omit<Employee, 'id' | 'ipAddress' | 'lastSeen'>
-  ) => {
+  const handleAddEmployee = (data: EmployeeFormPayload) => {
     const newEmp: Employee = {
-      ...data,
       id: `emp-${Date.now()}`,
+      code: generateNextEmployeeCode(employees),
+      fullName: data.fullName,
+      login: data.login,
+      password: data.password,
+      role: data.role,
+      department: data.department,
+      phone: '+998 90 000 00 00',
+      salaryType: data.salaryType,
+      salaryValue: data.salaryValue,
+      baseSalary: data.baseSalary,
+      pinCode: data.pinCode,
+      workStart: data.workStart,
+      workEnd: data.workEnd,
+      avatarUrl: data.avatarUrl,
+      faceIdUrl: data.faceIdUrl,
+      bonusXp: 500,
+      status: 'ACTIVE',
       ipAddress: `192.168.1.${Math.floor(20 + Math.random() * 200)}`,
       lastSeen: 'Hozir qo‘shildi',
     };
     setEmployees((prev) => [newEmp, ...prev]);
+    setToastMessage(`${newEmp.fullName} (${newEmp.code}) tizimga qo‘shildi.`);
   };
 
-  const handleUpdateEmployee = (
-    id: string,
-    data: Omit<Employee, 'id' | 'ipAddress' | 'lastSeen'>
-  ) => {
+  const handleUpdateEmployee = (id: string, data: EmployeeFormPayload) => {
     setEmployees((prev) =>
-      prev.map((emp) => (emp.id === id ? { ...emp, ...data } : emp))
+      prev.map((emp) =>
+        emp.id === id
+          ? {
+              ...emp,
+              fullName: data.fullName,
+              login: data.login,
+              password: data.password,
+              role: data.role,
+              department: data.department,
+              salaryType: data.salaryType,
+              salaryValue: data.salaryValue,
+              baseSalary: data.baseSalary,
+              pinCode: data.pinCode,
+              workStart: data.workStart,
+              workEnd: data.workEnd,
+              avatarUrl: data.avatarUrl,
+              faceIdUrl: data.faceIdUrl,
+              status: data.status,
+            }
+          : emp
+      )
+    );
+    setToastMessage(`${data.fullName} ma’lumotlari saqlandi.`);
+  };
+
+  const handleDeleteEmployee = (id: string) => {
+    const target = employees.find((emp) => emp.id === id);
+    setEmployees((prev) => prev.filter((emp) => emp.id !== id));
+    setPaidAdjustments((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setToastMessage(
+      target
+        ? `${target.fullName} (${target.code}) tizimdan o‘chirildi.`
+        : 'Xodim tizimdan o‘chirildi.'
     );
   };
 
@@ -78,6 +218,24 @@ export function EmployeesPanel() {
 
   return (
     <div className="space-y-6">
+      {toastMessage && (
+        <div
+          role="status"
+          className="fixed right-5 bottom-5 z-50 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-sm font-semibold text-emerald-800 shadow-lg"
+        >
+          <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-600" />
+          <span>{toastMessage}</span>
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            className="ml-1 cursor-pointer rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            aria-label="Bildirishnomani yopish"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       <div className="border-b border-slate-200">
         <nav
           className="-mb-px flex flex-wrap gap-6"
@@ -106,8 +264,10 @@ export function EmployeesPanel() {
       {activeTab === 'employees' && (
         <EmployeesTab
           employees={employees}
+          nextCode={nextCode}
           onAddEmployee={handleAddEmployee}
           onUpdateEmployee={handleUpdateEmployee}
+          onDeleteEmployee={handleDeleteEmployee}
           onToggleBlock={handleToggleBlock}
         />
       )}
@@ -123,13 +283,7 @@ export function EmployeesPanel() {
 
       {activeTab === 'badge' && <BadgeTab employees={employees} />}
 
-      {activeTab === 'activity' && (
-        <ActivityTab
-          period={period}
-          onPeriodChange={setPeriod}
-          activities={activityRecords}
-        />
-      )}
+      {activeTab === 'activity' && <ActivityTab workLogs={workLogs} />}
     </div>
   );
 }

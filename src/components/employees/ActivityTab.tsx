@@ -1,168 +1,121 @@
-import { CheckCircle2, ClipboardList, Clock, Users } from 'lucide-react';
-import type { PeriodType } from '../../types/dashboard';
-import type { EmployeeActivityRecord } from '../../types/employees';
+import type { EmployeeWorkLog } from '../../types/employees';
 
 interface ActivityTabProps {
-  period: PeriodType;
-  onPeriodChange: (period: PeriodType) => void;
-  activities: EmployeeActivityRecord[];
+  workLogs: EmployeeWorkLog[];
 }
 
-const PERIOD_BUTTONS: { value: PeriodType; label: string }[] = [
-  { value: 'daily', label: 'Kunlik' },
-  { value: 'monthly', label: 'Oylik' },
-  { value: 'yearly', label: 'Yillik' },
-];
-
-export function ActivityTab({
-  period,
-  onPeriodChange,
-  activities,
-}: ActivityTabProps) {
-  const totalTasks = activities.reduce((s, a) => s + a.tasksCompleted, 0);
-  const totalApps = activities.reduce((s, a) => s + a.applicationsHandled, 0);
-  const avgEfficiency =
-    activities.length > 0
-      ? Math.round(
-          activities.reduce((s, a) => s + a.efficiencyPercent, 0) /
-            activities.length
-        )
-      : 0;
+export function ActivityTab({ workLogs = [] }: ActivityTabProps) {
+  if (!Array.isArray(workLogs) || workLogs.length === 0) {
+    return (
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-10 text-center text-sm text-slate-500 shadow-2xs">
+        Ish faoliyatini ko‘rsatish uchun xodimlar topilmadi.
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">
-            Xodimlar ish faoliyati va samaradorlik
-          </h2>
-          <p className="text-xs text-slate-500">
-            Tanlangan davr bo‘yicha bajarilgan vazifalar va mijozlar bilan ishlash ko‘rsatkichlari
-          </p>
-        </div>
+    <section
+      aria-label="Xodimlar ish faoliyati"
+      className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
+    >
+      {workLogs.map((log) => {
+        const initials = log.employeeName
+          .split(' ')
+          .slice(0, 2)
+          .map((p) => p[0])
+          .join('')
+          .toUpperCase();
 
-        <div
-          role="tablist"
-          aria-label="Faoliyat davr filtri"
-          className="inline-flex w-fit rounded-xl border border-slate-200 bg-white p-1 shadow-2xs"
-        >
-          {PERIOD_BUTTONS.map((btn) => {
-            const isActive = period === btn.value;
-            return (
-              <button
-                key={btn.value}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => onPeriodChange(btn.value)}
-                className={`cursor-pointer rounded-lg px-4 py-1.5 text-sm font-medium transition-all ${
-                  isActive
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                {btn.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+        return (
+          <article
+            key={log.employeeId}
+            className="flex flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs transition-all hover:border-emerald-200 hover:shadow-md"
+          >
+            {/* Card Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex min-w-0 items-center gap-3">
+                {log.avatarUrl ? (
+                  <img
+                    src={log.avatarUrl}
+                    alt={log.employeeName}
+                    className="h-11 w-11 shrink-0 rounded-xl object-cover ring-1 ring-emerald-200"
+                  />
+                ) : (
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-sm font-bold text-emerald-700 ring-1 ring-emerald-200/80">
+                    {initials}
+                  </div>
+                )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">
-              Bajarilgan vazifalar
-            </span>
-            <ClipboardList className="h-4.5 w-4.5 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-            {totalTasks} ta
-          </p>
-        </div>
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-bold tracking-tight text-slate-900 uppercase">
+                    {log.employeeName}
+                  </h3>
+                  <p className="mt-0.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                    {log.role}
+                  </p>
+                </div>
+              </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">
-              Ko‘rib chiqilgan arizalar
-            </span>
-            <Users className="h-4.5 w-4.5 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-            {totalApps} ta
-          </p>
-        </div>
+              <div className="shrink-0 text-right">
+                <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                  OY DAVOMIDA
+                </p>
+                <p className="mt-0.5 text-sm font-bold text-emerald-600 tabular-nums">
+                  {log.monthlyTotalLabel}
+                </p>
+              </div>
+            </div>
 
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-emerald-800">
-              O‘rtacha samaradorlik
-            </span>
-            <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-emerald-700 tabular-nums">
-            {avgEfficiency}%
-          </p>
-        </div>
-      </div>
+            {/* Daily Work Sessions */}
+            <div className="mt-4 space-y-2.5">
+              {log.sessions.map((session) => (
+                <div
+                  key={session.dateLabel}
+                  className={`rounded-xl border px-3.5 py-2.5 transition-colors ${
+                    session.isWorked
+                      ? 'border-emerald-100 bg-emerald-50/35'
+                      : 'border-slate-100 bg-slate-50/80'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-800">
+                      {session.dateLabel}
+                    </span>
+                    <span
+                      className={`text-xs font-bold tabular-nums ${
+                        session.isWorked ? 'text-emerald-600' : 'text-amber-600'
+                      }`}
+                    >
+                      {session.workedLabel}
+                    </span>
+                  </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/80 text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                <th className="px-6 py-3.5">Xodim</th>
-                <th className="px-4 py-3.5 text-center">Vazifalar</th>
-                <th className="px-4 py-3.5 text-center">Arizalar / Mijozlar</th>
-                <th className="px-4 py-3.5">Samaradorlik</th>
-                <th className="px-6 py-3.5">So‘nggi faollik</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {activities.map((act) => (
-                <tr key={act.employeeId} className="hover:bg-slate-50/70">
-                  <td className="whitespace-nowrap px-6 py-4">
-                    <p className="font-semibold text-slate-900">
-                      {act.employeeName}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {act.role} · <span className="font-mono">{act.employeeCode}</span>
-                    </p>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-4 text-center font-semibold text-slate-800 tabular-nums">
-                    {act.tasksCompleted} / {act.tasksTotal}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-4 text-center text-xs font-medium text-slate-700 tabular-nums">
-                    {act.applicationsHandled} ariza · {act.clientsConsulted} mijoz
-                  </td>
-                  <td className="min-w-[170px] px-4 py-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-                        <div
-                          className="h-full rounded-full bg-emerald-500 transition-all"
-                          style={{ width: `${act.efficiencyPercent}%` }}
-                        />
-                      </div>
-                      <span className="w-10 text-right text-xs font-bold text-emerald-700 tabular-nums">
-                        {act.efficiencyPercent}%
+                  <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
+                    <p className="text-slate-500">
+                      <span className="font-medium text-slate-400">Vaqt: </span>
+                      <span
+                        className={
+                          session.isWorked
+                            ? 'font-semibold text-slate-700'
+                            : 'font-medium text-amber-700'
+                        }
+                      >
+                        {session.timeRange}
                       </span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <p className="text-xs font-medium text-slate-800">
-                      {act.recentAction}
                     </p>
-                    <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-slate-400">
-                      <Clock className="h-3 w-3" />
-                      {act.lastActiveTime}
+                    <p className="text-slate-500">
+                      <span className="font-medium text-slate-400">Tanaffus: </span>
+                      <span className="font-semibold text-slate-700 tabular-nums">
+                        {session.breakLabel}
+                      </span>
                     </p>
-                  </td>
-                </tr>
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+            </div>
+          </article>
+        );
+      })}
+    </section>
   );
 }
