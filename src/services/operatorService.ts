@@ -2,6 +2,8 @@ export type ServiceCategory = string;
 
 export type PaymentMethod = 'Naqd' | 'Qarzga';
 
+export type OrderApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export interface ServiceRow {
   id: string;
   name: string;
@@ -12,6 +14,7 @@ export interface ServiceRow {
 
 export interface OperatorOrder {
   id: string;
+  orderCode: string;
   operatorId: string;
   operatorName: string;
   clientName: string;
@@ -20,11 +23,14 @@ export interface OperatorOrder {
   services: ServiceRow[];
   totalAmount: number;
   totalFee: number;
-  paymentMethod: PaymentMethod;
   sharePercent: number;
+  operatorShareAmount: number;
+  profitAmount: number;
+  paymentMethod: PaymentMethod;
   attachmentName?: string;
-  createdAt: string;
-  status: 'Jarayonda' | 'Tasdiqlandi';
+  createdDate: string; // YYYY-MM-DD
+  createdAt: string; // HH:MM
+  approvalStatus: OrderApprovalStatus;
 }
 
 export interface OperatorTask {
@@ -37,6 +43,7 @@ export interface OperatorTask {
 
 const ORDERS_STORAGE_KEY = 'delta_crm_operator_orders_v1';
 const TASKS_STORAGE_KEY = 'delta_crm_operator_tasks_v1';
+export const OPERATOR_ORDERS_SYNC_EVENT = 'delta-operator-orders-updated';
 
 const INITIAL_TASKS: OperatorTask[] = [
   {
@@ -62,12 +69,52 @@ const INITIAL_TASKS: OperatorTask[] = [
   },
 ];
 
+function persistOrders(next: OperatorOrder[]): void {
+  try {
+    localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event(OPERATOR_ORDERS_SYNC_EVENT));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function getOperatorOrders(): OperatorOrder[] {
   try {
     const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item) => {
+      const totalAmount = Number(item.totalAmount) || 0;
+      const totalFee = Number(item.totalFee) || 0;
+      const sharePercent = Number(item.sharePercent) || 0;
+      const operatorShareAmount =
+        typeof item.operatorShareAmount === 'number'
+          ? item.operatorShareAmount
+          : Math.round((totalAmount * sharePercent) / 100);
+      const profitAmount =
+        typeof item.profitAmount === 'number'
+          ? item.profitAmount
+          : totalAmount - totalFee - operatorShareAmount;
+      return {
+        ...item,
+        orderCode:
+          typeof item.orderCode === 'string'
+            ? item.orderCode
+            : `ORD-${String(item.id || '').slice(-4)}`,
+        operatorShareAmount,
+        profitAmount,
+        createdDate:
+          typeof item.createdDate === 'string'
+            ? item.createdDate
+            : new Date().toISOString().slice(0, 10),
+        approvalStatus:
+          item.approvalStatus === 'APPROVED' ||
+          item.approvalStatus === 'REJECTED'
+            ? item.approvalStatus
+            : 'PENDING',
+      } as OperatorOrder;
+    });
   } catch {
     return [];
   }
@@ -78,11 +125,19 @@ export function saveOperatorOrder(
   order: OperatorOrder
 ): OperatorOrder[] {
   const next = [order, ...current];
-  try {
-    localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // ignore storage errors
-  }
+  persistOrders(next);
+  return next;
+}
+
+export function updateOperatorOrderStatus(
+  orderId: string,
+  approvalStatus: 'APPROVED' | 'REJECTED'
+): OperatorOrder[] {
+  const current = getOperatorOrders();
+  const next = current.map((ord) =>
+    ord.id === orderId ? { ...ord, approvalStatus } : ord
+  );
+  persistOrders(next);
   return next;
 }
 

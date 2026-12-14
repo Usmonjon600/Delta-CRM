@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Eye, LogOut, ShieldCheck } from 'lucide-react';
 import { BrandLogo, DeltaMark } from './components/BrandLogo';
 import { FinanceChart } from './components/FinanceChart';
@@ -10,6 +10,7 @@ import { PeriodFilter } from './components/PeriodFilter';
 import { Sidebar, type NavSection } from './components/Sidebar';
 import { TransactionsTable } from './components/TransactionsTable';
 import { LoginPage } from './components/auth/LoginPage';
+import { CashierPanel } from './components/cashier/CashierPanel';
 import { ClientsPanel } from './components/clients/ClientsPanel';
 import { EmployeesPanel } from './components/employees/EmployeesPanel';
 import { OperatorPanel } from './components/operator/OperatorPanel';
@@ -25,6 +26,8 @@ import {
   type AuthUser,
 } from './services/authService';
 import { getDashboardStats } from './services/dashboardService';
+import { OPERATOR_ORDERS_SYNC_EVENT } from './services/operatorService';
+import { TREASURY_SYNC_EVENT } from './services/treasuryService';
 import type { PeriodType } from './types/dashboard';
 import type { Employee } from './types/employees';
 
@@ -50,18 +53,40 @@ export function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [period, setPeriod] = useState<PeriodType>('monthly');
+  const [syncVersion, setSyncVersion] = useState(0);
   const [selectedDates, setSelectedDates] = useState<Record<PeriodType, string>>(() => ({
     daily: getDefaultDateForPeriod('daily'),
     monthly: getDefaultDateForPeriod('monthly'),
     yearly: getDefaultDateForPeriod('yearly'),
   }));
 
+  useEffect(() => {
+    const bump = () => setSyncVersion((v) => v + 1);
+    const handleStorage = (e: StorageEvent) => {
+      if (
+        e.key === 'delta_crm_operator_orders_v1' ||
+        e.key === 'delta_crm_treasury_entries_v1' ||
+        e.key === null
+      ) {
+        bump();
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(OPERATOR_ORDERS_SYNC_EVENT, bump);
+    window.addEventListener(TREASURY_SYNC_EVENT, bump);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(OPERATOR_ORDERS_SYNC_EVENT, bump);
+      window.removeEventListener(TREASURY_SYNC_EVENT, bump);
+    };
+  }, []);
+
   const currentDateKey = selectedDates[period];
 
-  const stats = useMemo(
-    () => getDashboardStats(period, currentDateKey),
-    [period, currentDateKey]
-  );
+  const stats = useMemo(() => {
+    void syncVersion;
+    return getDashboardStats(period, currentDateKey);
+  }, [period, currentDateKey, syncVersion]);
 
   const handleDateChange = (newDate: string) => {
     setSelectedDates((prev) => ({
@@ -95,6 +120,17 @@ export function App() {
     if (watchTarget.role === 'OPERATOR') {
       return (
         <OperatorPanel
+          key={watchTarget.id}
+          currentUser={watchTarget}
+          onLogout={handleLogout}
+          watchMode={{ onExitWatch: handleExitWatch }}
+        />
+      );
+    }
+
+    if (watchTarget.role === 'CASHIER') {
+      return (
+        <CashierPanel
           key={watchTarget.id}
           currentUser={watchTarget}
           onLogout={handleLogout}
@@ -180,6 +216,12 @@ export function App() {
   if (currentUser.role === 'OPERATOR') {
     return (
       <OperatorPanel currentUser={currentUser} onLogout={handleLogout} />
+    );
+  }
+
+  if (currentUser.role === 'CASHIER') {
+    return (
+      <CashierPanel currentUser={currentUser} onLogout={handleLogout} />
     );
   }
 

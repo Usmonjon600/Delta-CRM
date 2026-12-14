@@ -241,8 +241,15 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
     }
     setClients(updatedClients);
 
+    const operatorShareAmount = Math.round(
+      (totalAmount * enforcedSharePercent) / 100
+    );
+    const profitAmount = totalAmount - enforcedTotalFee - operatorShareAmount;
+    const now = new Date();
+
     const newOrder: OperatorOrder = {
       id: `ord-${Date.now()}`,
+      orderCode: `ORD-${String(Date.now()).slice(-4)}`,
       operatorId: currentUser.id,
       operatorName: currentUser.fullName,
       clientName: fullName.trim(),
@@ -251,18 +258,21 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
       services: enforcedRows,
       totalAmount,
       totalFee: enforcedTotalFee,
-      paymentMethod,
       sharePercent: enforcedSharePercent,
+      operatorShareAmount,
+      profitAmount,
+      paymentMethod,
       attachmentName,
-      createdAt: new Date().toLocaleTimeString('uz-UZ', {
+      createdDate: now.toISOString().slice(0, 10),
+      createdAt: now.toLocaleTimeString('uz-UZ', {
         hour: '2-digit',
         minute: '2-digit',
       }),
-      status: 'Tasdiqlandi',
+      approvalStatus: 'PENDING',
     };
 
     saveOperatorOrder(getOperatorOrders(), newOrder);
-    setToast('Buyurtma muvaffaqiyatli tasdiqlandi va saqlandi.');
+    setToast('Buyurtma Kassir tasdig‘iga yuborildi (Kutilmoqda).');
 
     // Reset form
     setSelectedClientId(null);
