@@ -8,6 +8,9 @@ export interface ChatMessage {
   text: string;
   time: string;
   edited?: boolean;
+  breakReason?: string;
+  breakDuration?: string;
+  breakMinutes?: number;
 }
 
 export const MESSAGES_STORAGE_KEY = 'delta_edu_visa_messages';
@@ -54,7 +57,12 @@ export function getMessages(): ChatMessage[] {
 
 export function appendMessage(
   sender: { id: string; fullName: string; role: EmployeeRole },
-  text: string
+  text: string,
+  meta?: {
+    breakReason?: string;
+    breakDuration?: string;
+    breakMinutes?: number;
+  }
 ): ChatMessage[] {
   const current = getMessages();
   const newMsg: ChatMessage = {
@@ -67,6 +75,7 @@ export function appendMessage(
       hour: '2-digit',
       minute: '2-digit',
     }),
+    ...(meta ?? {}),
   };
 
   const next = [...current, newMsg];

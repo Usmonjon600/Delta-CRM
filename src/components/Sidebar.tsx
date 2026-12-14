@@ -7,6 +7,7 @@ import {
   LogOut,
   MessageSquare,
   Settings,
+  Tags,
   Users,
   Wallet,
   X,
@@ -18,6 +19,7 @@ export type NavSection =
   | 'dashboard'
   | 'employees'
   | 'applications'
+  | 'serviceTypes'
   | 'messages'
   | 'finance'
   | 'settings';
@@ -48,6 +50,7 @@ export function Sidebar({
     { id: 'dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
     { id: 'employees', label: t.nav.employees, icon: Users },
     { id: 'applications', label: t.nav.clients, icon: FileText },
+    { id: 'serviceTypes', label: t.nav.serviceTypes, icon: Tags },
     { id: 'messages', label: t.nav.messages, icon: MessageSquare },
     { id: 'finance', label: t.nav.finance, icon: Wallet },
     { id: 'settings', label: t.nav.settings, icon: Settings },

@@ -11,7 +11,6 @@ import type { Employee, EmployeeStatus } from '../../types/employees';
 import {
   EmployeeFormModal,
   type EmployeeFormPayload,
-  EmployeeInspectModal,
 } from './EmployeeModal';
 
 interface EmployeesTabProps {
@@ -21,6 +20,7 @@ interface EmployeesTabProps {
   onUpdateEmployee: (id: string, data: EmployeeFormPayload) => void;
   onDeleteEmployee: (id: string) => void;
   onToggleBlock: (id: string) => void;
+  onWatchEmployee?: (employee: Employee) => void;
 }
 
 const STATUS_STYLES: Record<EmployeeStatus, string> = {
@@ -43,13 +43,11 @@ export function EmployeesTab({
   onUpdateEmployee,
   onDeleteEmployee,
   onToggleBlock,
+  onWatchEmployee,
 }: EmployeesTabProps) {
   const [search, setSearch] = useState('');
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [inspectingEmployee, setInspectingEmployee] = useState<Employee | null>(
-    null
-  );
 
   const filtered = employees.filter((emp) => {
     const q = search.trim().toLowerCase();
@@ -185,14 +183,16 @@ export function EmployeesTab({
                           <Pencil className="h-3.5 w-3.5" />
                           TAHRIRLASH
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setInspectingEmployee(emp)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          KUZATISH
-                        </button>
+                        {emp.role?.toUpperCase() !== 'ADMIN' && (
+                          <button
+                            type="button"
+                            onClick={() => onWatchEmployee?.(emp)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            KUZATISH
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onToggleBlock(emp.id)}
@@ -248,13 +248,6 @@ export function EmployeesTab({
             setIsAddOpen(false);
             setEditingEmployee(null);
           }}
-        />
-      )}
-
-      {inspectingEmployee && (
-        <EmployeeInspectModal
-          employee={inspectingEmployee}
-          onClose={() => setInspectingEmployee(null)}
         />
       )}
     </div>

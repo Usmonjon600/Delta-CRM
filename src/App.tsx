@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { LogOut, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Eye, LogOut, ShieldCheck } from 'lucide-react';
 import { BrandLogo, DeltaMark } from './components/BrandLogo';
 import { FinanceChart } from './components/FinanceChart';
 import { Header } from './components/Header';
@@ -13,15 +13,20 @@ import { LoginPage } from './components/auth/LoginPage';
 import { ClientsPanel } from './components/clients/ClientsPanel';
 import { EmployeesPanel } from './components/employees/EmployeesPanel';
 import { OperatorPanel } from './components/operator/OperatorPanel';
+import { ServiceTypesPanel } from './components/services/ServiceTypesPanel';
 import { SettingsPanel } from './components/settings/SettingsPanel';
 import { useLanguage } from './i18n/LanguageContext';
 import {
   clearAuthSession,
+  clearWatchTarget,
   getAuthSession,
+  getWatchTarget,
+  setWatchTarget,
   type AuthUser,
 } from './services/authService';
 import { getDashboardStats } from './services/dashboardService';
 import type { PeriodType } from './types/dashboard';
+import type { Employee } from './types/employees';
 
 function getDefaultDateForPeriod(period: PeriodType): string {
   const now = new Date();
@@ -38,6 +43,9 @@ function getDefaultDateForPeriod(period: PeriodType): string {
 export function App() {
   const { t } = useLanguage();
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(getAuthSession);
+  const [watchTarget, setWatchTargetState] = useState<AuthUser | null>(
+    getWatchTarget
+  );
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -64,11 +72,109 @@ export function App() {
 
   const handleLogout = () => {
     clearAuthSession();
+    setWatchTargetState(null);
     setCurrentUser(null);
+  };
+
+  const handleWatchEmployee = (emp: Employee) => {
+    const target = setWatchTarget(emp);
+    setWatchTargetState(target);
+  };
+
+  const handleExitWatch = () => {
+    clearWatchTarget();
+    setWatchTargetState(null);
   };
 
   if (!currentUser) {
     return <LoginPage onLoginSuccess={(user) => setCurrentUser(user)} />;
+  }
+
+  // Admin Watch Mode (Kuzatuv rejimi)
+  if (currentUser.role === 'ADMIN' && watchTarget) {
+    if (watchTarget.role === 'OPERATOR') {
+      return (
+        <OperatorPanel
+          key={watchTarget.id}
+          currentUser={watchTarget}
+          onLogout={handleLogout}
+          watchMode={{ onExitWatch: handleExitWatch }}
+        />
+      );
+    }
+
+    return (
+      <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900">
+        <aside className="flex h-screen w-64 shrink-0 flex-col justify-between border-r border-slate-200/90 bg-white">
+          <div>
+            <div className="flex h-[73px] items-center border-b border-slate-200/80 px-4">
+              <BrandLogo variant="sidebar" />
+            </div>
+
+            <div className="mx-3 mt-3 rounded-xl border border-amber-300/90 bg-amber-50/90 p-3 shadow-2xs">
+              <div className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-amber-800 uppercase">
+                <Eye className="h-3.5 w-3.5 text-amber-600" />
+                <span>KUZATUV REJIMI</span>
+              </div>
+              <p className="mt-1 truncate text-xs font-semibold text-slate-800">
+                {watchTarget.fullName}
+              </p>
+              <button
+                type="button"
+                onClick={handleExitWatch}
+                className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold tracking-wide text-white uppercase shadow-xs transition-colors hover:bg-emerald-700"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>ADMIN REJIMIGA QAYTISH</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="border-t border-slate-100 p-3">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50/80 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-100"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>{t.auth.logoutBtn}</span>
+            </button>
+          </div>
+        </aside>
+
+        <div className="flex flex-1 flex-col">
+          <header className="flex h-[73px] items-center justify-between border-b border-slate-200/80 bg-white px-6">
+            <div>
+              <h1 className="text-base font-bold text-slate-900">
+                {watchTarget.fullName} · {watchTarget.role}
+              </h1>
+              <p className="text-xs text-slate-500">
+                ID: {watchTarget.code} · {watchTarget.login}
+              </p>
+            </div>
+            <LanguageSwitcher />
+          </header>
+
+          <main className="flex flex-1 items-center justify-center p-6">
+            <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+              <div className="mx-auto flex w-fit items-center justify-center">
+                <DeltaMark className="h-14 w-14" />
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {watchTarget.role} · {watchTarget.code}
+              </span>
+              <h2 className="mt-3 text-lg font-bold text-slate-900">
+                {watchTarget.fullName}
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {t.auth.roleWorkspaceHint}
+              </p>
+            </div>
+          </main>
+        </div>
+      </div>
+    );
   }
 
   if (currentUser.role === 'OPERATOR') {
@@ -135,6 +241,10 @@ export function App() {
       title: t.sections.clientsTitle,
       subtitle: t.sections.clientsSubtitle,
     },
+    serviceTypes: {
+      title: t.sections.serviceTypesTitle,
+      subtitle: t.sections.serviceTypesSubtitle,
+    },
     messages: {
       title: t.sections.messagesTitle,
       subtitle: `${currentUser.fullName} · ${currentUser.role}`,
@@ -195,9 +305,13 @@ export function App() {
             </>
           )}
 
-          {activeSection === 'employees' && <EmployeesPanel />}
+          {activeSection === 'employees' && (
+            <EmployeesPanel onWatchEmployee={handleWatchEmployee} />
+          )}
 
           {activeSection === 'applications' && <ClientsPanel />}
+
+          {activeSection === 'serviceTypes' && <ServiceTypesPanel />}
 
           {activeSection === 'messages' && (
             <MessagesCenter currentUser={currentUser} />

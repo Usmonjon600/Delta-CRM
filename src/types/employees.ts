@@ -22,7 +22,6 @@ export interface Employee {
   workStart: string;
   workEnd: string;
   avatarUrl?: string;
-  faceIdUrl?: string;
   bonusXp: number;
   status: EmployeeStatus;
   ipAddress: string;

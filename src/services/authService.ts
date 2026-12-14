@@ -1,8 +1,9 @@
-import type { Employee, EmployeeRole } from '../types/employees';
+import type { Employee, EmployeeRole, SalaryType } from '../types/employees';
 import { INITIAL_EMPLOYEES } from './employeesService';
 
 const EMPLOYEES_STORAGE_KEY = 'delta_crm_employees_v1';
 const SESSION_STORAGE_KEY = 'delta_crm_session_v1';
+const WATCH_STORAGE_KEY = 'delta_crm_watch_target_v1';
 
 export interface AuthUser {
   id: string;
@@ -11,6 +12,8 @@ export interface AuthUser {
   login: string;
   role: EmployeeRole;
   department: Employee['department'];
+  salaryType: SalaryType;
+  salaryValue: number;
   avatarUrl?: string;
 }
 
@@ -76,6 +79,8 @@ function toAuthUser(emp: Employee): AuthUser {
     login: emp.login,
     role: emp.role,
     department: emp.department,
+    salaryType: emp.salaryType,
+    salaryValue: emp.salaryType === 'percent' ? emp.salaryValue : 0,
     avatarUrl: emp.avatarUrl,
   };
 }
@@ -159,6 +164,39 @@ export function getAuthSession(): AuthUser | null {
 export function clearAuthSession(): void {
   try {
     localStorage.removeItem(SESSION_STORAGE_KEY);
+    localStorage.removeItem(WATCH_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function setWatchTarget(emp: Employee): AuthUser {
+  const target = toAuthUser(emp);
+  try {
+    localStorage.setItem(WATCH_STORAGE_KEY, JSON.stringify(target));
+  } catch {
+    // ignore storage errors
+  }
+  return target;
+}
+
+export function getWatchTarget(): AuthUser | null {
+  try {
+    const raw = localStorage.getItem(WATCH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.id !== 'string' || typeof parsed.role !== 'string') {
+      return null;
+    }
+    return parsed as AuthUser;
+  } catch {
+    return null;
+  }
+}
+
+export function clearWatchTarget(): void {
+  try {
+    localStorage.removeItem(WATCH_STORAGE_KEY);
   } catch {
     // ignore storage errors
   }

@@ -9,6 +9,7 @@ export interface Translations {
     dashboard: string;
     employees: string;
     clients: string;
+    serviceTypes: string;
     messages: string;
     finance: string;
     settings: string;
@@ -24,6 +25,8 @@ export interface Translations {
     employeesSubtitle: string;
     clientsTitle: string;
     clientsSubtitle: string;
+    serviceTypesTitle: string;
+    serviceTypesSubtitle: string;
     messagesTitle: string;
     messagesSubtitle: string;
     financeTitle: string;
@@ -134,6 +137,42 @@ export interface Translations {
     placeholder: string;
     sendBtn: string;
   };
+  serviceTypes: {
+    heading: string;
+    description: string;
+    addBtn: string;
+    emptyState: string;
+    columns: {
+      name: string;
+      price: string;
+      actions: string;
+    };
+    actions: {
+      edit: string;
+      delete: string;
+    };
+    form: {
+      addTitle: string;
+      editTitle: string;
+      nameLabel: string;
+      namePlaceholder: string;
+      priceLabel: string;
+      cancel: string;
+      save: string;
+      validationError: string;
+    };
+    deleteConfirm: {
+      title: string;
+      message: string;
+      confirm: string;
+      cancel: string;
+    };
+    toasts: {
+      created: string;
+      updated: string;
+      deleted: string;
+    };
+  };
 }
 
 export const TRANSLATIONS: Record<Language, Translations> = {
@@ -146,6 +185,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       dashboard: 'Dashboard',
       employees: 'Xodimlar Reestri',
       clients: 'Mijozlar Bazasi',
+      serviceTypes: 'Xizmatlar turlari va narxlari',
       messages: 'Xabarlar / Aloqa markazi',
       finance: 'Moliya',
       settings: 'Sozlamalar',
@@ -161,6 +201,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       employeesSubtitle: 'Xodimlar, balans, bedjik va ish faoliyati boshqaruvi',
       clientsTitle: 'MIJOZLAR BAZASI',
       clientsSubtitle: 'Mijozlar ro‘yxati, hisob-kitoblar va qarzlar boshqaruvi',
+      serviceTypesTitle: 'Xizmatlar turlari va narxlari',
+      serviceTypesSubtitle: 'Xizmat turlarini yaratish, narxlarni tahrirlash va boshqarish',
       messagesTitle: 'Xabarlar / Aloqa markazi',
       messagesSubtitle: 'Operator va kassa bo‘limi bilan tezkor ichki xabar almashish',
       financeTitle: 'Moliya',
@@ -272,6 +314,42 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       placeholder: 'Xabar yozing...',
       sendBtn: 'Yuborish',
     },
+    serviceTypes: {
+      heading: 'Xizmatlar turlari va narxlari',
+      description: 'Xizmat turlarini yaratish, narxlarni tahrirlash va boshqarish',
+      addBtn: 'Xizmat qo‘shish',
+      emptyState: 'Hozircha xizmat turlari kiritilmagan.',
+      columns: {
+        name: 'Xizmat turi',
+        price: 'Narxi',
+        actions: 'Amallar',
+      },
+      actions: {
+        edit: 'Tahrirlash',
+        delete: 'O‘chirish',
+      },
+      form: {
+        addTitle: 'Xizmat qo‘shish',
+        editTitle: 'Xizmatni tahrirlash',
+        nameLabel: 'Xizmat turi',
+        namePlaceholder: 'Masalan: Viza konsultatsiyasi',
+        priceLabel: 'Narxi (so‘m)',
+        cancel: 'Bekor qilish',
+        save: 'Saqlash',
+        validationError: 'Xizmat turi va narxini to‘g‘ri kiriting.',
+      },
+      deleteConfirm: {
+        title: 'Xizmatni o‘chirish',
+        message: 'Haqiqatan ham ushbu xizmat turini o‘chirmoqchimisiz?',
+        confirm: 'Ha, o‘chirish',
+        cancel: 'Bekor qilish',
+      },
+      toasts: {
+        created: 'Yangi xizmat turi qo‘shildi.',
+        updated: 'Xizmat ma’lumotlari yangilandi.',
+        deleted: 'Xizmat turi o‘chirildi.',
+      },
+    },
   },
   en: {
     brand: {
@@ -282,6 +360,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       dashboard: 'Dashboard',
       employees: 'Employees Registry',
       clients: 'Clients Database',
+      serviceTypes: 'Service Types & Prices',
       messages: 'Messages / Communication',
       finance: 'Finance',
       settings: 'Settings',
@@ -297,6 +376,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       employeesSubtitle: 'Staff, balance, badges and work activity management',
       clientsTitle: 'CLIENTS DATABASE',
       clientsSubtitle: 'Client directory, balances and debt management',
+      serviceTypesTitle: 'Service Types & Prices',
+      serviceTypesSubtitle: 'Create service types, edit prices and manage catalog',
       messagesTitle: 'Messages / Communication Center',
       messagesSubtitle: 'Instant internal messaging with Operator and Cashier teams',
       financeTitle: 'Finance',
@@ -408,6 +489,42 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       placeholder: 'Type a message...',
       sendBtn: 'Send',
     },
+    serviceTypes: {
+      heading: 'Service Types & Prices',
+      description: 'Create service types, edit prices and manage catalog',
+      addBtn: 'Add Service',
+      emptyState: 'No service types added yet.',
+      columns: {
+        name: 'Service Type',
+        price: 'Price',
+        actions: 'Actions',
+      },
+      actions: {
+        edit: 'Edit',
+        delete: 'Delete',
+      },
+      form: {
+        addTitle: 'Add Service',
+        editTitle: 'Edit Service',
+        nameLabel: 'Service Type',
+        namePlaceholder: 'e.g. Visa Consultation',
+        priceLabel: 'Price (UZS)',
+        cancel: 'Cancel',
+        save: 'Save',
+        validationError: 'Please enter a valid service type and price.',
+      },
+      deleteConfirm: {
+        title: 'Delete Service',
+        message: 'Are you sure you want to delete this service type?',
+        confirm: 'Yes, delete',
+        cancel: 'Cancel',
+      },
+      toasts: {
+        created: 'New service type added.',
+        updated: 'Service updated.',
+        deleted: 'Service type deleted.',
+      },
+    },
   },
   ru: {
     brand: {
@@ -418,6 +535,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       dashboard: 'Дашборд',
       employees: 'Реестр сотрудников',
       clients: 'База клиентов',
+      serviceTypes: 'Виды услуг и цены',
       messages: 'Сообщения / Центр связи',
       finance: 'Финансы',
       settings: 'Настройки',
@@ -433,6 +551,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       employeesSubtitle: 'Управление персоналом, балансом, бейджами и активностью',
       clientsTitle: 'БАЗА КЛИЕНТОВ',
       clientsSubtitle: 'Список клиентов, взаиморасчёты и управление задолженностью',
+      serviceTypesTitle: 'Виды услуг и цены',
+      serviceTypesSubtitle: 'Создание видов услуг, редактирование цен и управление',
       messagesTitle: 'Сообщения / Центр связи',
       messagesSubtitle: 'Быстрый внутренний обмен сообщениями с операторами и кассой',
       financeTitle: 'Финансы',
@@ -543,6 +663,42 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       description: 'Быстрый внутренний обмен сообщениями с операторами и кассой',
       placeholder: 'Напишите сообщение...',
       sendBtn: 'Отправить',
+    },
+    serviceTypes: {
+      heading: 'Виды услуг и цены',
+      description: 'Создание видов услуг, редактирование цен и управление',
+      addBtn: 'Добавить услугу',
+      emptyState: 'Виды услуг пока не добавлены.',
+      columns: {
+        name: 'Вид услуги',
+        price: 'Цена',
+        actions: 'Действия',
+      },
+      actions: {
+        edit: 'Редактировать',
+        delete: 'Удалить',
+      },
+      form: {
+        addTitle: 'Добавить услугу',
+        editTitle: 'Редактировать услугу',
+        nameLabel: 'Вид услуги',
+        namePlaceholder: 'Например: Визовая консультация',
+        priceLabel: 'Цена (UZS)',
+        cancel: 'Отмена',
+        save: 'Сохранить',
+        validationError: 'Введите корректный вид услуги и цену.',
+      },
+      deleteConfirm: {
+        title: 'Удаление услуги',
+        message: 'Вы действительно хотите удалить этот вид услуги?',
+        confirm: 'Да, удалить',
+        cancel: 'Отмена',
+      },
+      toasts: {
+        created: 'Новый вид услуги добавлен.',
+        updated: 'Услуга обновлена.',
+        deleted: 'Вид услуги удалён.',
+      },
     },
   },
 };

@@ -6,6 +6,9 @@ import type {
   EmployeeWorkLog,
 } from '../types/employees';
 
+export const EMPLOYEES_STORAGE_KEY = 'delta_crm_employees_v1';
+export const EMPLOYEES_SYNC_EVENT = 'delta-employees-updated';
+
 export const INITIAL_EMPLOYEES: Employee[] = [
   {
     id: 'emp-1',
@@ -134,6 +137,35 @@ export const INITIAL_EMPLOYEES: Employee[] = [
     department: 'Edu',
   },
 ];
+
+/**
+ * ID bo'yicha xodimning eng so'nggi ma'lumotini (localStorage / INITIAL_EMPLOYEES) qaytaradi.
+ */
+export function getEmployeeById(employeeId: string): Employee | null {
+  try {
+    const raw = localStorage.getItem(EMPLOYEES_STORAGE_KEY);
+    if (!raw) {
+      return INITIAL_EMPLOYEES.find((e) => e.id === employeeId) ?? null;
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return INITIAL_EMPLOYEES.find((e) => e.id === employeeId) ?? null;
+    }
+    const found = parsed.find(
+      (item) => item && typeof item === 'object' && item.id === employeeId
+    );
+    if (!found) {
+      return INITIAL_EMPLOYEES.find((e) => e.id === employeeId) ?? null;
+    }
+    const base =
+      INITIAL_EMPLOYEES.find(
+        (d) => d.id === found.id || d.code === found.code
+      ) ?? INITIAL_EMPLOYEES[0];
+    return { ...base, ...found } as Employee;
+  } catch {
+    return INITIAL_EMPLOYEES.find((e) => e.id === employeeId) ?? null;
+  }
+}
 
 /**
  * Mavjud xodimlar ro'yxatiga qarab keyingi unikal DLT-XXX kodini generatsiya qiladi.

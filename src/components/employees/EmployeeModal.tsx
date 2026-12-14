@@ -4,7 +4,6 @@ import {
   Eye,
   EyeOff,
   Globe,
-  ScanFace,
   Shield,
   Trash2,
   UserCheck,
@@ -32,7 +31,6 @@ export type EmployeeFormPayload = {
   workStart: string;
   workEnd: string;
   avatarUrl?: string;
-  faceIdUrl?: string;
   status: EmployeeStatus;
 };
 
@@ -90,9 +88,6 @@ export function EmployeeFormModal({
   const [workEnd, setWorkEnd] = useState(employee?.workEnd ?? '18:00');
   const [avatarUrl, setAvatarUrl] = useState<string | undefined>(
     employee?.avatarUrl
-  );
-  const [faceIdUrl, setFaceIdUrl] = useState<string | undefined>(
-    employee?.faceIdUrl
   );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -178,7 +173,6 @@ export function EmployeeFormModal({
       workStart: workStart || '09:00',
       workEnd: workEnd || '18:00',
       avatarUrl,
-      faceIdUrl,
       status: employee?.status ?? 'ACTIVE',
     });
   };
@@ -405,7 +399,7 @@ export function EmployeeFormModal({
             </div>
 
             {/* 9. Avatar Rasm */}
-            <div>
+            <div className="sm:col-span-2">
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                 Avatar Rasm
               </label>
@@ -441,53 +435,6 @@ export function EmployeeFormModal({
                     <button
                       type="button"
                       onClick={() => setAvatarUrl(undefined)}
-                      className="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
-                      title="O'chirish"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* 10. Face ID Scan */}
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Face ID Scan
-              </label>
-              <div className="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-3">
-                {faceIdUrl ? (
-                  <img
-                    src={faceIdUrl}
-                    alt="Face ID preview"
-                    className="h-11 w-11 shrink-0 rounded-xl object-cover ring-2 ring-emerald-500/30"
-                  />
-                ) : (
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                    <ScanFace className="h-5 w-5" />
-                  </div>
-                )}
-
-                <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                  <label className="cursor-pointer rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50">
-                    {faceIdUrl ? 'Yangilash' : 'Face ID yuklash'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          readFileAsDataUrl(file, setFaceIdUrl);
-                        }
-                      }}
-                    />
-                  </label>
-                  {faceIdUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setFaceIdUrl(undefined)}
                       className="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
                       title="O'chirish"
                     >

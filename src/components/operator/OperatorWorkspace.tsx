@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Lock,
   Paperclip,
   Plus,
   Search,
@@ -17,14 +18,24 @@ import {
   getClients,
 } from '../../services/clientsService';
 import {
+  EMPLOYEES_STORAGE_KEY,
+  EMPLOYEES_SYNC_EVENT,
+  getEmployeeById,
+} from '../../services/employeesService';
+import {
   getOperatorOrders,
   saveOperatorOrder,
   type OperatorOrder,
   type PaymentMethod,
-  type ServiceCategory,
   type ServiceRow,
 } from '../../services/operatorService';
+import {
+  getServiceTypes,
+  SERVICE_TYPES_STORAGE_KEY,
+  SERVICE_TYPES_SYNC_EVENT,
+} from '../../services/serviceTypesService';
 import type { Client } from '../../types/clients';
+import type { ServiceTypeItem } from '../../types/serviceTypes';
 
 interface OperatorWorkspaceProps {
   currentUser: AuthUser;
@@ -32,21 +43,14 @@ interface OperatorWorkspaceProps {
 
 const SERVICE_NAME_OPTIONS = ['Davlat xizmatlari', 'Boshqa xizmatlar'] as const;
 
-const SERVICE_CATEGORIES: ServiceCategory[] = ['Consulting'];
+const PAYMENT_METHODS: PaymentMethod[] = ['Naqd', 'Qarzga'];
 
-const PAYMENT_METHODS: PaymentMethod[] = [
-  'Naqd',
-  'Karta',
-  'Click / Payme',
-  'Qarzga',
-];
-
-function createEmptyRow(): ServiceRow {
+function createEmptyRow(defaultType?: ServiceTypeItem): ServiceRow {
   return {
     id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: SERVICE_NAME_OPTIONS[0],
-    category: 'Consulting',
-    fee: 0,
+    category: defaultType?.name ?? 'Consulting',
+    fee: defaultType?.price ?? 0,
     price: 0,
   };
 }
@@ -62,9 +66,20 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
 
-  const [rows, setRows] = useState<ServiceRow[]>([createEmptyRow()]);
+  const [serviceTypes, setServiceTypes] = useState<ServiceTypeItem[]>(getServiceTypes);
+  const [rows, setRows] = useState<ServiceRow[]>(() => [
+    createEmptyRow(getServiceTypes()[0]),
+  ]);
+  const [liveEmployee, setLiveEmployee] = useState(() =>
+    getEmployeeById(currentUser.id)
+  );
+  const isPercentSalary =
+    (liveEmployee?.salaryType ?? currentUser.salaryType) === 'percent';
+  const adminSharePercent = isPercentSalary
+    ? (liveEmployee?.salaryValue ?? currentUser.salaryValue ?? 0)
+    : 0;
+
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Naqd');
-  const [sharePercent, setSharePercent] = useState('10');
   const [attachmentName, setAttachmentName] = useState<string | undefined>();
 
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +96,40 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const syncEmployee = () => {
+      setLiveEmployee(getEmployeeById(currentUser.id));
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === EMPLOYEES_STORAGE_KEY || e.key === null) {
+        syncEmployee();
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(EMPLOYEES_SYNC_EVENT, syncEmployee);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(EMPLOYEES_SYNC_EVENT, syncEmployee);
+    };
+  }, [currentUser.id]);
+
+  useEffect(() => {
+    const syncServiceTypes = () => {
+      setServiceTypes(getServiceTypes());
+    };
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === SERVICE_TYPES_STORAGE_KEY || e.key === null) {
+        syncServiceTypes();
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(SERVICE_TYPES_SYNC_EVENT, syncServiceTypes);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(SERVICE_TYPES_SYNC_EVENT, syncServiceTypes);
+    };
   }, []);
 
   useEffect(() => {
@@ -106,11 +155,6 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
     [rows]
   );
 
-  const totalFee = useMemo(
-    () => rows.reduce((sum, r) => sum + (Number(r.fee) || 0), 0),
-    [rows]
-  );
-
   const handleSelectClient = (client: Client) => {
     setSelectedClientId(client.id);
     setFullName(client.fullName);
@@ -131,7 +175,7 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
   };
 
   const handleAddRow = () => {
-    setRows((prev) => [...prev, createEmptyRow()]);
+    setRows((prev) => [...prev, createEmptyRow(serviceTypes[0])]);
   };
 
   const handleRemoveRow = (rowId: string) => {
@@ -152,6 +196,24 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
       setError('Kamida bitta xizmat nomi va narxini kiriting.');
       return;
     }
+
+    // Enforce authoritative Admin values on submit (anti-tamper)
+    const authoritativeServices = getServiceTypes();
+    const authoritativeEmployee = getEmployeeById(currentUser.id);
+    const enforcedRows = validRows.map((r) => {
+      const matchedService = authoritativeServices.find(
+        (s) => s.name === r.category
+      );
+      return {
+        ...r,
+        fee: matchedService ? matchedService.price : 0,
+      };
+    });
+    const enforcedTotalFee = enforcedRows.reduce((sum, r) => sum + r.fee, 0);
+    const enforcedSharePercent =
+      authoritativeEmployee?.salaryType === 'percent'
+        ? Math.max(0, Math.min(100, authoritativeEmployee.salaryValue))
+        : 0;
 
     // Sync client to shared Mijozlar Bazasi if new or Qarzga
     let updatedClients = getClients();
@@ -186,11 +248,11 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
       clientName: fullName.trim(),
       clientPhone: phone.trim(),
       clientAddress: address.trim() || '—',
-      services: validRows,
+      services: enforcedRows,
       totalAmount,
-      totalFee,
+      totalFee: enforcedTotalFee,
       paymentMethod,
-      sharePercent: Math.max(0, Math.min(100, Number(sharePercent) || 0)),
+      sharePercent: enforcedSharePercent,
       attachmentName,
       createdAt: new Date().toLocaleTimeString('uz-UZ', {
         hour: '2-digit',
@@ -207,7 +269,7 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
     setFullName('');
     setPhone('');
     setAddress('');
-    setRows([createEmptyRow()]);
+    setRows([createEmptyRow(serviceTypes[0])]);
     setAttachmentName(undefined);
   };
 
@@ -393,37 +455,40 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
                   </label>
                   <select
                     value={row.category}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const selectedName = e.target.value;
+                      const matched = serviceTypes.find(
+                        (s) => s.name === selectedName
+                      );
                       handleRowChange(row.id, {
-                        category: e.target.value as ServiceCategory,
-                      })
-                    }
+                        category: selectedName,
+                        fee: matched ? matched.price : row.fee,
+                      });
+                    }}
                     className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-900 outline-none focus:border-emerald-500"
                   >
-                    {SERVICE_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
+                    {serviceTypes.map((st) => (
+                      <option key={st.id} value={st.name}>
+                        {st.name}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-[10px] font-semibold text-slate-500 uppercase">
-                    Boji / Xarajat
+                  <label className="mb-1 flex items-center gap-1 text-[10px] font-semibold text-slate-500 uppercase">
+                    <span>Boji / Xarajat</span>
+                    <Lock className="h-3 w-3 text-slate-400" />
                   </label>
                   <input
                     type="number"
-                    min={0}
-                    step="any"
-                    value={row.fee || ''}
-                    onChange={(e) =>
-                      handleRowChange(row.id, {
-                        fee: Math.max(0, Number(e.target.value) || 0),
-                      })
-                    }
-                    placeholder="0"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 tabular-nums outline-none focus:border-emerald-500"
+                    readOnly
+                    disabled
+                    tabIndex={-1}
+                    value={row.fee}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    onKeyDown={(e) => e.preventDefault()}
+                    className="w-full cursor-not-allowed select-none rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-600 tabular-nums outline-none"
                   />
                 </div>
 
@@ -472,7 +537,11 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div
+              className={`grid grid-cols-1 gap-3.5 ${
+                isPercentSalary ? 'sm:grid-cols-2' : ''
+              }`}
+            >
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                   To'lov usuli
@@ -492,19 +561,24 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
                 </select>
               </div>
 
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                  Ulush (%)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={sharePercent}
-                  onChange={(e) => setSharePercent(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-900 tabular-nums outline-none focus:border-emerald-500"
-                />
-              </div>
+              {isPercentSalary && (
+                <div>
+                  <label className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                    <span>Ulush (%)</span>
+                    <Lock className="h-3 w-3 text-slate-400" />
+                  </label>
+                  <input
+                    type="number"
+                    readOnly
+                    disabled
+                    tabIndex={-1}
+                    value={adminSharePercent}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    onKeyDown={(e) => e.preventDefault()}
+                    className="w-full cursor-not-allowed select-none rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 tabular-nums outline-none"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -3,6 +3,8 @@ import { CheckCircle2, X } from 'lucide-react';
 import type { PeriodType } from '../../types/dashboard';
 import type { Employee, EmployeePanelTab } from '../../types/employees';
 import {
+  EMPLOYEES_STORAGE_KEY,
+  EMPLOYEES_SYNC_EVENT,
   generateNextEmployeeCode,
   getEmployeeBalances,
   getEmployeeWorkLogs,
@@ -21,7 +23,6 @@ const TABS: { id: EmployeePanelTab; label: string }[] = [
   { id: 'activity', label: 'ISH FAOLIYATI' },
 ];
 
-const EMPLOYEES_STORAGE_KEY = 'delta_crm_employees_v1';
 const PAID_STORAGE_KEY = 'delta_crm_paid_adjustments_v1';
 
 function loadStoredEmployees(): Employee[] {
@@ -81,7 +82,11 @@ function loadStoredPaidAdjustments(): Record<string, number> {
   }
 }
 
-export function EmployeesPanel() {
+interface EmployeesPanelProps {
+  onWatchEmployee?: (employee: Employee) => void;
+}
+
+export function EmployeesPanel({ onWatchEmployee }: EmployeesPanelProps) {
   const [activeTab, setActiveTab] = useState<EmployeePanelTab>('employees');
   const [employees, setEmployees] = useState<Employee[]>(loadStoredEmployees);
   const [period, setPeriod] = useState<PeriodType>('daily');
@@ -93,6 +98,7 @@ export function EmployeesPanel() {
   useEffect(() => {
     try {
       localStorage.setItem(EMPLOYEES_STORAGE_KEY, JSON.stringify(employees));
+      window.dispatchEvent(new Event(EMPLOYEES_SYNC_EVENT));
     } catch {
       // ignore storage quota errors
     }
@@ -144,7 +150,6 @@ export function EmployeesPanel() {
       workStart: data.workStart,
       workEnd: data.workEnd,
       avatarUrl: data.avatarUrl,
-      faceIdUrl: data.faceIdUrl,
       bonusXp: 500,
       status: 'ACTIVE',
       ipAddress: `192.168.1.${Math.floor(20 + Math.random() * 200)}`,
@@ -172,7 +177,6 @@ export function EmployeesPanel() {
               workStart: data.workStart,
               workEnd: data.workEnd,
               avatarUrl: data.avatarUrl,
-              faceIdUrl: data.faceIdUrl,
               status: data.status,
             }
           : emp
@@ -269,6 +273,7 @@ export function EmployeesPanel() {
           onUpdateEmployee={handleUpdateEmployee}
           onDeleteEmployee={handleDeleteEmployee}
           onToggleBlock={handleToggleBlock}
+          onWatchEmployee={onWatchEmployee}
         />
       )}
 

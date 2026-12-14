@@ -1,6 +1,6 @@
-export type ServiceCategory = 'Consulting';
+export type ServiceCategory = string;
 
-export type PaymentMethod = 'Naqd' | 'Karta' | 'Click / Payme' | 'Qarzga';
+export type PaymentMethod = 'Naqd' | 'Qarzga';
 
 export interface ServiceRow {
   id: string;

@@ -1,4 +1,4 @@
-import { FileText, LayoutDashboard, Menu, MessageSquare, Settings, Users, Wallet } from 'lucide-react';
+import { FileText, LayoutDashboard, Menu, MessageSquare, Settings, Tags, Users, Wallet } from 'lucide-react';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import type { NavSection } from './Sidebar';
 
@@ -14,6 +14,7 @@ const SECTION_ICON: Record<NavSection, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard,
   employees: Users,
   applications: FileText,
+  serviceTypes: Tags,
   messages: MessageSquare,
   finance: Wallet,
   settings: Settings,
