@@ -191,7 +191,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       settings: 'Sozlamalar',
       collapse: 'Menyuni yig‘ish',
       expand: 'Menyuni kengaytirish',
-      crmTitle: 'DELTA Edu & Visa CRM',
+      crmTitle: 'DELTA Xizmatlar CRM',
       crmSubtitle: 'Xorijda o‘qish va viza markazi',
     },
     sections: {
@@ -366,7 +366,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       settings: 'Settings',
       collapse: 'Collapse menu',
       expand: 'Expand menu',
-      crmTitle: 'DELTA Edu & Visa CRM',
+      crmTitle: 'DELTA Xizmatlar CRM',
       crmSubtitle: 'Study Abroad & Visa Center',
     },
     sections: {
@@ -541,7 +541,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       settings: 'Настройки',
       collapse: 'Свернуть меню',
       expand: 'Развернуть меню',
-      crmTitle: 'DELTA Edu & Visa CRM',
+      crmTitle: 'DELTA Xizmatlar CRM',
       crmSubtitle: 'Центр обучения за рубежом и виз',
     },
     sections: {

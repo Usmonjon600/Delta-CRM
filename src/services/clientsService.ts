@@ -1,6 +1,7 @@
 import type { Client, ClientPayload } from '../types/clients';
 
-const CLIENTS_STORAGE_KEY = 'delta_crm_clients_v1';
+export const CLIENTS_STORAGE_KEY = 'delta_crm_clients_v1';
+export const CLIENTS_SYNC_EVENT = 'delta-clients-updated';
 
 export const INITIAL_CLIENTS: Client[] = [
   {
@@ -68,6 +69,7 @@ export const INITIAL_CLIENTS: Client[] = [
 function saveClients(clients: Client[]): void {
   try {
     localStorage.setItem(CLIENTS_STORAGE_KEY, JSON.stringify(clients));
+    window.dispatchEvent(new Event(CLIENTS_SYNC_EVENT));
   } catch {
     // ignore storage quota errors
   }

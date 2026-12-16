@@ -13,7 +13,7 @@ export function LanguageSwitcher() {
 
   return (
     <div
-      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/80 p-1"
+      className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 p-1"
       role="group"
       aria-label="Tilni tanlash"
     >
@@ -29,7 +29,7 @@ export function LanguageSwitcher() {
             className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
               isActive
                 ? 'bg-emerald-600 text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                : 'text-emerald-700 hover:bg-emerald-100/70 hover:text-emerald-900'
             }`}
           >
             {opt.short}

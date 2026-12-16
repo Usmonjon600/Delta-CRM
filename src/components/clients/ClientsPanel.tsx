@@ -3,6 +3,8 @@ import { CheckCircle2, X } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import {
   addClientDebt,
+  CLIENTS_STORAGE_KEY,
+  CLIENTS_SYNC_EVENT,
   createClient,
   deleteClient,
   getClients,
@@ -24,6 +26,21 @@ export function ClientsPanel() {
   const [debtTarget, setDebtTarget] = useState<Client | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncClients = () => setClients(getClients());
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === CLIENTS_STORAGE_KEY || e.key === null) {
+        syncClients();
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(CLIENTS_SYNC_EVENT, syncClients);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(CLIENTS_SYNC_EVENT, syncClients);
+    };
+  }, []);
 
   useEffect(() => {
     if (!toast) return;

@@ -108,7 +108,10 @@ export function EmployeeFormModal({
     const trimmedName = fullName.trim();
     const trimmedLogin = login.trim();
     const trimmedPassword = password.trim();
-    const numericSalary = Number(salaryValue);
+    const isAdminRole = role === 'ADMIN';
+    const effectiveSalaryType: SalaryType =
+      role === 'OPERATOR' ? salaryType : 'fixed';
+    const numericSalary = isAdminRole ? 0 : Number(salaryValue);
 
     if (!trimmedName) {
       setError("To'liq Ism (Legal Name) kiritilishi shart.");
@@ -136,16 +139,16 @@ export function EmployeeFormModal({
       return;
     }
 
-    if (!Number.isFinite(numericSalary) || numericSalary <= 0) {
+    if (!isAdminRole && (!Number.isFinite(numericSalary) || numericSalary <= 0)) {
       setError(
-        salaryType === 'fixed'
+        effectiveSalaryType === 'fixed'
           ? "Boshlang'ich maosh miqdorini to'g'ri kiriting."
           : 'Foiz qiymatini (1–100%) kiriting.'
       );
       return;
     }
 
-    if (salaryType === 'percent' && numericSalary > 100) {
+    if (!isAdminRole && effectiveSalaryType === 'percent' && numericSalary > 100) {
       setError('Foiz qiymati 100% dan oshmasligi kerak.');
       return;
     }
@@ -166,9 +169,13 @@ export function EmployeeFormModal({
       password: trimmedPassword,
       role,
       department,
-      salaryType,
-      salaryValue: numericSalary,
-      baseSalary: salaryType === 'fixed' ? numericSalary : 0,
+      salaryType: isAdminRole ? 'fixed' : effectiveSalaryType,
+      salaryValue: isAdminRole ? 0 : numericSalary,
+      baseSalary: isAdminRole
+        ? 0
+        : effectiveSalaryType === 'fixed'
+          ? numericSalary
+          : 0,
       pinCode: trimmedPin || '7777',
       workStart: workStart || '09:00',
       workEnd: workEnd || '18:00',
@@ -279,7 +286,13 @@ export function EmployeeFormModal({
               </label>
               <select
                 value={role}
-                onChange={(e) => setRole(e.target.value as EmployeeRole)}
+                onChange={(e) => {
+                  const nextRole = e.target.value as EmployeeRole;
+                  setRole(nextRole);
+                  if (nextRole !== 'OPERATOR') {
+                    handleSalaryTypeChange('fixed');
+                  }
+                }}
                 className="w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
               >
                 {ROLE_OPTIONS.map((r) => (
@@ -290,69 +303,96 @@ export function EmployeeFormModal({
               </select>
             </div>
 
-            {/* 5. Ish haqi turi & qiymati */}
-            <div className="sm:col-span-2">
-              <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                      Ish haqi turi (Foiz yoki Oylik)
-                    </label>
-                    <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
-                      <button
-                        type="button"
-                        onClick={() => handleSalaryTypeChange('fixed')}
-                        className={`cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
-                          salaryType === 'fixed'
-                            ? 'bg-emerald-600 text-white shadow-2xs'
-                            : 'text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        Oylik (Fixed Maosh)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleSalaryTypeChange('percent')}
-                        className={`cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
-                          salaryType === 'percent'
-                            ? 'bg-emerald-600 text-white shadow-2xs'
-                            : 'text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        Foiz (%)
-                      </button>
-                    </div>
-                  </div>
+            {/* 5. Ish haqi turi & qiymati (Admin uchun ko'rsatilmaydi; Kassirda faqat Oylik) */}
+            {role !== 'ADMIN' && (
+              <div className="sm:col-span-2">
+                <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5">
+                  <div
+                    className={`grid grid-cols-1 gap-3 sm:items-end ${
+                      role === 'OPERATOR' ? 'sm:grid-cols-2' : ''
+                    }`}
+                  >
+                    {role === 'OPERATOR' && (
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                          Ish haqi turi (Foiz yoki Oylik)
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
+                          <button
+                            type="button"
+                            onClick={() => handleSalaryTypeChange('fixed')}
+                            className={`cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
+                              salaryType === 'fixed'
+                                ? 'bg-emerald-600 text-white shadow-2xs'
+                                : 'text-slate-600 hover:bg-slate-50'
+                            }`}
+                          >
+                            Oylik (Fixed Maosh)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSalaryTypeChange('percent')}
+                            className={`cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
+                              salaryType === 'percent'
+                                ? 'bg-emerald-600 text-white shadow-2xs'
+                                : 'text-slate-600 hover:bg-slate-50'
+                            }`}
+                          >
+                            Foiz (%)
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                      {salaryType === 'fixed'
-                        ? "Boshlang'ich Maosh (UZS)"
-                        : 'Foyda / Sotuvdan Foiz (%)'}{' '}
-                      <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="number"
-                        required
-                        min={0}
-                        max={salaryType === 'percent' ? 100 : undefined}
-                        step="any"
-                        value={salaryValue}
-                        onChange={(e) => setSalaryValue(e.target.value)}
-                        placeholder={
-                          salaryType === 'fixed' ? '6000000' : '15'
-                        }
-                        className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-14 pl-3.5 text-sm font-semibold text-slate-900 tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
-                      />
-                      <span className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-xs font-semibold text-slate-400">
-                        {salaryType === 'fixed' ? "so'm" : '%'}
-                      </span>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        {role === 'OPERATOR' && salaryType === 'percent'
+                          ? 'Foyda / Sotuvdan Foiz (%)'
+                          : "Boshlang'ich Maosh (UZS)"}{' '}
+                        <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          required
+                          min={0}
+                          max={
+                            role === 'OPERATOR' && salaryType === 'percent'
+                              ? 100
+                              : undefined
+                          }
+                          step="any"
+                          value={salaryValue}
+                          onChange={(e) => setSalaryValue(e.target.value)}
+                          placeholder={
+                            role === 'OPERATOR' && salaryType === 'percent'
+                              ? '15'
+                              : '6000000'
+                          }
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-14 pl-3.5 text-sm font-semibold text-slate-900 tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                        />
+                        <span className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                          {role === 'OPERATOR' && salaryType === 'percent'
+                            ? '%'
+                            : "so'm"}
+                        </span>
+                      </div>
+
+                      {!(role === 'OPERATOR' && salaryType === 'percent') && (
+                        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-emerald-50/70 px-3.5 py-2 ring-1 ring-emerald-200/70">
+                          <span className="text-[11px] font-bold tracking-wide text-slate-600 uppercase">
+                            JAMI MAOSH:
+                          </span>
+                          <span className="text-sm font-extrabold text-emerald-700 tabular-nums">
+                            {formatCurrency(Math.max(0, Number(salaryValue) || 0))}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {/* 6. Maxsus PIN-KOD */}
             <div>

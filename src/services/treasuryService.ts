@@ -3,26 +3,46 @@ import { getOperatorOrders, type OperatorOrder } from './operatorService';
 export const TREASURY_STORAGE_KEY = 'delta_crm_treasury_entries_v1';
 export const TREASURY_SYNC_EVENT = 'delta-treasury-updated';
 const TREASURY_ZERO_RESET_KEY = 'delta_crm_treasury_zero_reset_v1';
+export const TREASURY_SHIFT_CUTOFF_KEY = 'delta_crm_treasury_shift_cutoff_v1';
+export const TREASURY_SHIFT_ARCHIVE_KEY = 'delta_crm_treasury_shift_archive_v1';
 
-function ensureCleanStartOnce(): void {
-  try {
-    if (!localStorage.getItem(TREASURY_ZERO_RESET_KEY)) {
-      localStorage.removeItem('delta_crm_operator_orders_v1');
-      localStorage.removeItem(TREASURY_STORAGE_KEY);
-      localStorage.setItem(TREASURY_ZERO_RESET_KEY, '1');
-    }
-  } catch {
-    // ignore storage errors
-  }
-}
+export const MANUAL_OPERATION_TYPES = [
+  'KIRIM (Naqd/Kassa)',
+  'KIRIM (Karta hisobiga)',
+  "Naqd kassadan Kartaga o'tkazish",
+  'CHIQIM (Ofis xarajatlari)',
+  'CHIQIM (Texnik xodimlar uchun)',
+  'Oylik Berish (Salary)',
+  'Avans (Commission)',
+  'Qarz Berish (Loan)',
+  "Yo'l Haqi (Kompaniyadan)",
+] as const;
+
+export type ManualOperationType = (typeof MANUAL_OPERATION_TYPES)[number];
+
+export type TreasuryEntryType = 'income' | 'expense' | 'transfer';
 
 export interface TreasuryEntry {
   id: string;
   date: string; // YYYY-MM-DD
-  type: 'income' | 'expense';
+  time?: string; // HH:MM
+  createdAtMs?: number;
+  operationType: ManualOperationType;
+  type: TreasuryEntryType;
   method: 'cash' | 'card';
   amount: number;
   description: string;
+  cashierName?: string;
+  selectedEmployeeId?: string;
+  selectedEmployeeName?: string;
+}
+
+export interface ClosedShiftArchive {
+  id: string;
+  closedAt: number;
+  date: string;
+  cashierName: string;
+  summary: TreasurySummary;
 }
 
 export interface TreasurySummary {
@@ -36,66 +56,201 @@ export interface TreasurySummary {
 const BASE_CASH_BALANCE = 0;
 const BASE_CARD_BALANCE = 0;
 
+function ensureCleanStartOnce(): void {
+  try {
+    if (!localStorage.getItem(TREASURY_ZERO_RESET_KEY)) {
+      localStorage.removeItem('delta_crm_operator_orders_v1');
+      localStorage.removeItem(TREASURY_STORAGE_KEY);
+      localStorage.setItem(TREASURY_ZERO_RESET_KEY, '1');
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function getTodayDateKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-const INITIAL_TREASURY_ENTRIES: TreasuryEntry[] = [];
+export function resolveOperationEntryType(
+  operationType: ManualOperationType
+): TreasuryEntryType {
+  if (
+    operationType === 'KIRIM (Naqd/Kassa)' ||
+    operationType === 'KIRIM (Karta hisobiga)'
+  ) {
+    return 'income';
+  }
+  if (operationType === "Naqd kassadan Kartaga o'tkazish") {
+    return 'transfer';
+  }
+  return 'expense';
+}
 
 export function getTreasuryEntries(): TreasuryEntry[] {
+  ensureCleanStartOnce();
   try {
     const raw = localStorage.getItem(TREASURY_STORAGE_KEY);
-    if (raw === null) return INITIAL_TREASURY_ENTRIES;
+    if (raw === null) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : INITIAL_TREASURY_ENTRIES;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return INITIAL_TREASURY_ENTRIES;
+    return [];
   }
+}
+
+export function addTreasuryEntry(payload: {
+  operationType: ManualOperationType;
+  method: 'cash' | 'card';
+  amount: number;
+  description: string;
+  cashierName: string;
+  selectedEmployeeId?: string;
+  selectedEmployeeName?: string;
+}): TreasuryEntry[] {
+  const now = new Date();
+  const entryType = resolveOperationEntryType(payload.operationType);
+  const newEntry: TreasuryEntry = {
+    id: `trs-${Date.now()}`,
+    date: now.toISOString().slice(0, 10),
+    time: now.toLocaleTimeString('uz-UZ', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }),
+    createdAtMs: now.getTime(),
+    operationType: payload.operationType,
+    type: entryType,
+    method: entryType === 'transfer' ? 'cash' : payload.method,
+    amount: Math.max(0, Number(payload.amount) || 0),
+    description:
+      payload.description.trim() ||
+      (payload.selectedEmployeeName
+        ? `${payload.operationType} — ${payload.selectedEmployeeName}`
+        : payload.operationType),
+    cashierName: payload.cashierName,
+    selectedEmployeeId: payload.selectedEmployeeId || undefined,
+    selectedEmployeeName: payload.selectedEmployeeName || undefined,
+  };
+
+  const next = [newEntry, ...getTreasuryEntries()];
+  try {
+    localStorage.setItem(TREASURY_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event(TREASURY_SYNC_EVENT));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
+export function getShiftCutoffMs(): number {
+  try {
+    const raw = localStorage.getItem(TREASURY_SHIFT_CUTOFF_KEY);
+    if (!raw) return 0;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function getEntryTimestampMs(entry: TreasuryEntry): number {
+  if (typeof entry.createdAtMs === 'number' && entry.createdAtMs > 0) {
+    return entry.createdAtMs;
+  }
+  const numericId = Number(entry.id.replace(/\D/g, ''));
+  return Number.isFinite(numericId) && numericId > 0 ? numericId : 0;
+}
+
+export function getOrderTimestampMs(order: OperatorOrder): number {
+  if (typeof order.approvedAt === 'number' && order.approvedAt > 0) {
+    return order.approvedAt;
+  }
+  const numericId = Number(order.id.replace(/\D/g, ''));
+  return Number.isFinite(numericId) && numericId > 0 ? numericId : 0;
+}
+
+export function isInCurrentShift(
+  dateStr: string,
+  timestampMs: number,
+  todayKey: string = getTodayDateKey(),
+  cutoffMs: number = getShiftCutoffMs()
+): boolean {
+  if (dateStr !== todayKey) return false;
+  if (cutoffMs <= 0) return true;
+  return timestampMs > cutoffMs;
+}
+
+export function closeTreasuryShift(cashierName: string): ClosedShiftArchive {
+  const summary = getTreasurySummary();
+  const now = Date.now();
+  const archiveItem: ClosedShiftArchive = {
+    id: `shift-${now}`,
+    closedAt: now,
+    date: getTodayDateKey(),
+    cashierName,
+    summary,
+  };
+
+  try {
+    const raw = localStorage.getItem(TREASURY_SHIFT_ARCHIVE_KEY);
+    const existing: ClosedShiftArchive[] = raw ? JSON.parse(raw) : [];
+    const nextArchive = Array.isArray(existing)
+      ? [archiveItem, ...existing]
+      : [archiveItem];
+    localStorage.setItem(TREASURY_SHIFT_ARCHIVE_KEY, JSON.stringify(nextArchive));
+    localStorage.setItem(TREASURY_SHIFT_CUTOFF_KEY, String(now));
+    window.dispatchEvent(new Event(TREASURY_SYNC_EVENT));
+  } catch {
+    // ignore storage errors
+  }
+
+  return archiveItem;
 }
 
 export function getTreasurySummary(): TreasurySummary {
   ensureCleanStartOnce();
   const todayKey = getTodayDateKey();
+  const cutoffMs = getShiftCutoffMs();
   const entries = getTreasuryEntries();
   const orders: OperatorOrder[] = getOperatorOrders();
 
-  const todayEntries = entries.filter((e) => e.date === todayKey);
+  const shiftEntries = entries.filter((e) =>
+    isInCurrentShift(e.date, getEntryTimestampMs(e), todayKey, cutoffMs)
+  );
 
-  const entryIncome = todayEntries
+  const entryIncome = shiftEntries
     .filter((e) => e.type === 'income')
     .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
-  const entryExpense = todayEntries
+  const entryExpense = shiftEntries
     .filter((e) => e.type === 'expense')
     .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
-  // Only APPROVED orders count toward Treasury KPIs
-  const approvedOrders = orders.filter(
-    (o) => o.approvalStatus === 'APPROVED'
-  );
-  const todayApprovedOrders = approvedOrders.filter(
-    (o) => o.createdDate === todayKey
+  // Only APPROVED orders in the current day & active shift count toward Treasury KPIs
+  const shiftApprovedOrders = orders.filter(
+    (o) =>
+      o.approvalStatus === 'APPROVED' &&
+      isInCurrentShift(o.createdDate, getOrderTimestampMs(o), todayKey, cutoffMs)
   );
 
-  const todayPaidOrders = todayApprovedOrders.filter(
+  const shiftPaidOrders = shiftApprovedOrders.filter(
     (o) => o.paymentMethod !== 'Qarzga'
   );
 
-  const ordersIncome = todayPaidOrders.reduce(
+  const ordersIncome = shiftPaidOrders.reduce(
     (sum, o) => sum + (Number(o.totalAmount) || 0),
     0
   );
-  const ordersProfit = todayPaidOrders.reduce(
+  const ordersProfit = shiftPaidOrders.reduce(
     (sum, o) => sum + (Number(o.profitAmount) || 0),
     0
   );
 
-  // CHIQIM faqat haqiqiy kiritilgan chiqim operatsiyalaridan hisoblanadi
   const dailyIncome = entryIncome + ordersIncome;
   const dailyExpense = entryExpense;
   const netProfit = entryIncome - entryExpense + ordersProfit;
 
-  const cashApprovedOrders = approvedOrders.filter(
+  const cashApprovedOrders = shiftApprovedOrders.filter(
     (o) => o.paymentMethod === 'Naqd'
   );
   const cashDeltaFromOrders = cashApprovedOrders.reduce(
@@ -103,18 +258,19 @@ export function getTreasurySummary(): TreasurySummary {
     0
   );
 
-  const cashDeltaFromEntries = entries
-    .filter((e) => e.method === 'cash')
-    .reduce(
-      (sum, e) => sum + (e.type === 'income' ? e.amount : -e.amount),
-      0
-    );
-  const cardDeltaFromEntries = entries
-    .filter((e) => e.method === 'card')
-    .reduce(
-      (sum, e) => sum + (e.type === 'income' ? e.amount : -e.amount),
-      0
-    );
+  const cashDeltaFromEntries = shiftEntries.reduce((sum, e) => {
+    const amt = Number(e.amount) || 0;
+    if (e.type === 'transfer') return sum - amt;
+    if (e.method !== 'cash') return sum;
+    return sum + (e.type === 'income' ? amt : -amt);
+  }, 0);
+
+  const cardDeltaFromEntries = shiftEntries.reduce((sum, e) => {
+    const amt = Number(e.amount) || 0;
+    if (e.type === 'transfer') return sum + amt;
+    if (e.method !== 'card') return sum;
+    return sum + (e.type === 'income' ? amt : -amt);
+  }, 0);
 
   return {
     dailyIncome,

@@ -10,7 +10,7 @@ export function DeltaMark({ className = 'h-10 w-10' }: { className?: string }) {
   return (
     <img
       src="/delta-logo.png"
-      alt="DELTA Edu & Visa logotipi"
+      alt="DELTA Xizmatlar logotipi"
       className={`object-contain select-none ${className}`}
       draggable={false}
     />
@@ -30,7 +30,7 @@ export function BrandLogo({
         <DeltaMark className="h-16 w-16" />
         <div className="mt-3 leading-tight">
           <span className="block text-xl font-extrabold tracking-tight text-slate-900">
-            DELTA <span className="text-emerald-600">Edu &amp; Visa</span>
+            DELTA <span className="text-emerald-600">Xizmatlar</span>
           </span>
           <span className="mt-1 block text-xs font-medium text-slate-400">
             {t.brand.subtitle}
@@ -48,7 +48,7 @@ export function BrandLogo({
       {!collapsed && (
         <div className="min-w-0 leading-tight">
           <p className="truncate text-[15px] font-extrabold tracking-tight text-slate-900">
-            DELTA <span className="text-emerald-600">Edu &amp; Visa</span>
+            DELTA <span className="text-emerald-600">Xizmatlar</span>
           </p>
           <p className="mt-0.5 truncate text-[11px] font-medium text-slate-400">
             {t.brand.subtitle}

@@ -63,6 +63,7 @@ html.dark .bg-emerald-50\/80,
 html.dark .bg-emerald-50\/70,
 html.dark .bg-emerald-50\/60,
 html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-50\/40,
 html.dark .bg-emerald-50\/35,
 html.dark .bg-emerald-100\/80,
 html.dark .bg-emerald-100\/70 {
@@ -160,8 +161,18 @@ html.dark .text-rose-600 {
 
 /* Inputs & Selects */
 html.dark input,
-html.dark select {
+html.dark select,
+html.dark textarea {
   color-scheme: dark;
+}
+
+html.dark .focus\:bg-white:focus {
+  background-color: #151e31 !important;
+}
+
+html.dark select option {
+  background-color: #151e31 !important;
+  color: #f1f5f9 !important;
 }
 
 /* SVG chart gridlines */
@@ -211,7 +222,123 @@ html.dark svg line[stroke="#e2e8f0"] {
     box-shadow: none !important;
   }
 
+  [data-daily-report-print="true"],
+  [data-daily-report-print="true"] * {
+    color: #0f172a;
+  }
+
+  [data-daily-report-print="true"] .bg-white {
+    background-color: #ffffff !important;
+  }
+
   article {
     break-inside: avoid;
   }
+}
+
+/* Public Landing & Login pages always stay uniform crisp light theme */
+html.dark [data-light-surface="true"] {
+  color-scheme: light;
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+html.dark [data-light-surface="true"] .bg-white,
+html.dark [data-light-surface="true"] .bg-white\/90 {
+  background-color: #ffffff !important;
+}
+
+html.dark [data-light-surface="true"] .bg-slate-50,
+html.dark [data-light-surface="true"] .bg-slate-50\/70 {
+  background-color: #f8fafc !important;
+}
+
+html.dark [data-light-surface="true"] .border-slate-200,
+html.dark [data-light-surface="true"] .border-slate-200\/80,
+html.dark [data-light-surface="true"] .border-slate-200\/90,
+html.dark [data-light-surface="true"] .border-slate-100 {
+  border-color: #e2e8f0 !important;
+}
+
+html.dark [data-light-surface="true"] .text-slate-900 {
+  color: #0f172a !important;
+}
+
+html.dark [data-light-surface="true"] .text-slate-700 {
+  color: #334155 !important;
+}
+
+html.dark [data-light-surface="true"] .text-slate-600 {
+  color: #475569 !important;
+}
+
+html.dark [data-light-surface="true"] .text-slate-500 {
+  color: #64748b !important;
+}
+
+html.dark [data-light-surface="true"] .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+html.dark [data-light-surface="true"] .text-emerald-600 {
+  color: #059669 !important;
+}
+
+html.dark [data-light-surface="true"] .text-emerald-700 {
+  color: #047857 !important;
+}
+
+html.dark [data-light-surface="true"] .bg-emerald-50 {
+  background-color: #ecfdf5 !important;
+}
+
+html.dark [data-light-surface="true"] .border-emerald-200 {
+  border-color: #a7f3d0 !important;
+}
+
+html.dark [data-light-surface="true"] input {
+  color-scheme: light;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/* Keep the Daily Report document crisp white paper even when Dark Mode is active */
+html.dark [data-daily-report-doc="true"] {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+html.dark [data-daily-report-doc="true"] .report-summary-box,
+html.dark [data-daily-report-doc="true"] .report-table-head {
+  background-color: #f4f4f5 !important;
+  border-color: #d4d4d8 !important;
+}
+
+html.dark [data-daily-report-doc="true"] .report-table,
+html.dark [data-daily-report-doc="true"] .report-table th,
+html.dark [data-daily-report-doc="true"] .report-table td,
+html.dark [data-daily-report-doc="true"] .report-table tr {
+  background-color: #ffffff !important;
+  border-color: #d4d4d8 !important;
+  color: #18181b !important;
+}
+
+html.dark [data-daily-report-doc="true"] .report-table thead th {
+  background-color: #f4f4f5 !important;
+}
+
+html.dark [data-daily-report-doc="true"] .report-divider {
+  border-color: #18181b !important;
+}
+
+html.dark [data-daily-report-doc="true"] .report-subdivider {
+  border-color: #a1a1aa !important;
+}
+
+html.dark [data-daily-report-doc="true"] h2,
+html.dark [data-daily-report-doc="true"] h3,
+html.dark [data-daily-report-doc="true"] p,
+html.dark [data-daily-report-doc="true"] strong,
+html.dark [data-daily-report-doc="true"] span:not([data-kind]) {
+  color: #18181b !important;
 }

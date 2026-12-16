@@ -1,17 +1,23 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  BarChart3,
   ChevronLeft,
   ChevronRight,
   Eye,
+  Lock,
   LogOut,
   Menu,
   MessageSquare,
+  Play,
+  ReceiptText,
   Settings,
+  Users,
   Vault,
   X,
 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
+import type { Language } from '../../i18n/translations';
 import type { AuthUser } from '../../services/authService';
 import {
   getOperatorOrders,
@@ -20,17 +26,38 @@ import {
   type OperatorOrder,
 } from '../../services/operatorService';
 import {
+  formatDurationHMS,
+  getElapsedSeconds,
+  loadShiftState,
+  saveShiftState,
+  type OperatorShiftState,
+} from '../../services/shiftService';
+import { downloadDailyReportPdf } from '../../services/dailyReportPdf';
+import { appendMessage } from '../../services/messagesService';
+import {
+  addTreasuryEntry,
+  closeTreasuryShift,
+  getTreasuryEntries,
   getTreasurySummary,
+  TREASURY_SHIFT_CUTOFF_KEY,
   TREASURY_STORAGE_KEY,
   TREASURY_SYNC_EVENT,
+  type ManualOperationType,
+  type TreasuryEntry,
   type TreasurySummary,
 } from '../../services/treasuryService';
 import { BrandLogo } from '../BrandLogo';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import { MessagesCenter } from '../MessagesCenter';
+import { ClientsPanel } from '../clients/ClientsPanel';
+import { ShiftPinModal } from '../operator/ShiftPinModal';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { CashierKpiCards } from './CashierKpiCards';
+import { DailyReportModal } from './DailyReportModal';
+import { ManualEntryCard } from './ManualEntryCard';
 import { PendingApprovalsSection } from './PendingApprovalsSection';
+import { TransactionsReportsSection } from './TransactionsReportsSection';
+import { ZReportModal } from './ZReportModal';
 
 interface CashierPanelProps {
   currentUser: AuthUser;
@@ -40,14 +67,60 @@ interface CashierPanelProps {
   };
 }
 
-type CashierSection = 'treasury' | 'messages' | 'settings';
+type CashierSection = 'treasury' | 'reports' | 'clients' | 'messages' | 'settings';
+
+const CASHIER_SHIFT_COPY: Record<
+  Language,
+  {
+    treasuryLabel: string;
+    reportsLabel: string;
+    menuTitle: string;
+    lockedTitle: string;
+    lockedDescPrefix: string;
+    lockedDescSuffix: string;
+    startShiftBtn: string;
+    zReportBtn: string;
+  }
+> = {
+  uz: {
+    treasuryLabel: "G'azna",
+    reportsLabel: 'Tranzaksiyalar & Hisobot',
+    menuTitle: 'Kassir menyusi',
+    lockedTitle: 'Tizim qulflangan',
+    lockedDescPrefix: 'Kassa smenasini ochish va operatsiyalarni bajarish uchun',
+    lockedDescSuffix: 'tugmasini bosing.',
+    startShiftBtn: 'ISHNI BOSHLASH',
+    zReportBtn: 'Z-HISOBOT',
+  },
+  en: {
+    treasuryLabel: 'Treasury',
+    reportsLabel: 'Transactions & Reports',
+    menuTitle: 'Cashier menu',
+    lockedTitle: 'System locked',
+    lockedDescPrefix: 'To open your cashier shift and manage transactions, press',
+    lockedDescSuffix: '.',
+    startShiftBtn: 'START SHIFT',
+    zReportBtn: 'Z-REPORT',
+  },
+  ru: {
+    treasuryLabel: 'Касса',
+    reportsLabel: 'Транзакции и отчёты',
+    menuTitle: 'Меню кассира',
+    lockedTitle: 'Система заблокирована',
+    lockedDescPrefix: 'Чтобы открыть смену кассира и работать с кассой, нажмите',
+    lockedDescSuffix: '.',
+    startShiftBtn: 'НАЧАТЬ РАБОТУ',
+    zReportBtn: 'Z-ОТЧЁТ',
+  },
+};
 
 export function CashierPanel({
   currentUser,
   onLogout,
   watchMode,
 }: CashierPanelProps) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
+  const sc = CASHIER_SHIFT_COPY[language];
   const [activeSection, setActiveSection] =
     useState<CashierSection>('treasury');
   const [collapsed, setCollapsed] = useState(false);
@@ -55,16 +128,79 @@ export function CashierPanel({
 
   const [summary, setSummary] = useState<TreasurySummary>(getTreasurySummary);
   const [orders, setOrders] = useState<OperatorOrder[]>(getOperatorOrders);
+  const [treasuryEntries, setTreasuryEntries] =
+    useState<TreasuryEntry[]>(getTreasuryEntries);
+
+  const [shift, setShift] = useState<OperatorShiftState>(() =>
+    loadShiftState(currentUser.id)
+  );
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [zReportOpen, setZReportOpen] = useState(false);
+  const [dailyReportOpen, setDailyReportOpen] = useState(false);
+
+  useEffect(() => {
+    saveShiftState(currentUser.id, shift);
+  }, [currentUser.id, shift]);
+
+  useEffect(() => {
+    if (shift.status !== 'running') return;
+    const id = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [shift.status]);
+
+  const elapsedSeconds = getElapsedSeconds(shift, nowMs);
+  const elapsedFormatted = formatDurationHMS(elapsedSeconds);
+
+  const handleStartShiftSuccess = () => {
+    const now = Date.now();
+    const formattedTime = new Date(now).toLocaleTimeString('uz-UZ', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    setNowMs(now);
+    setShift({
+      status: 'running',
+      accumulatedSeconds: 0,
+      lastResumedAt: now,
+      pauseReason: undefined,
+      pauseDurationMinutes: undefined,
+      breakStartedAt: null,
+      pauseEndsAt: null,
+    });
+    setPinModalOpen(false);
+    appendMessage(currentUser, `Ishni boshladi (${formattedTime})`);
+  };
+
+  const handleCloseShift = () => {
+    closeTreasuryShift(currentUser.fullName);
+    setSummary(getTreasurySummary());
+    setShift({
+      status: 'idle',
+      accumulatedSeconds: 0,
+      lastResumedAt: null,
+      pauseReason: undefined,
+      pauseDurationMinutes: undefined,
+      breakStartedAt: null,
+      pauseEndsAt: null,
+    });
+    setZReportOpen(false);
+    setDailyReportOpen(false);
+  };
 
   useEffect(() => {
     const syncAll = () => {
       setSummary(getTreasurySummary());
       setOrders(getOperatorOrders());
+      setTreasuryEntries(getTreasuryEntries());
     };
 
     const handleStorage = (e: StorageEvent) => {
       if (
         e.key === TREASURY_STORAGE_KEY ||
+        e.key === TREASURY_SHIFT_CUTOFF_KEY ||
         e.key === 'delta_crm_operator_orders_v1' ||
         e.key === null
       ) {
@@ -94,21 +230,45 @@ export function CashierPanel({
     setSummary(getTreasurySummary());
   };
 
+  const handleManualEntry = (payload: {
+    operationType: ManualOperationType;
+    method: 'cash' | 'card';
+    amount: number;
+    description: string;
+    selectedEmployeeId?: string;
+    selectedEmployeeName?: string;
+  }) => {
+    const updated = addTreasuryEntry({
+      ...payload,
+      cashierName: currentUser.fullName,
+    });
+    setTreasuryEntries(updated);
+    setSummary(getTreasurySummary());
+  };
+
   const navItems: {
     id: CashierSection;
     label: string;
     icon: typeof Vault;
   }[] = [
-    { id: 'treasury', label: "G'azna", icon: Vault },
+    { id: 'treasury', label: sc.treasuryLabel, icon: Vault },
+    { id: 'reports', label: sc.reportsLabel, icon: BarChart3 },
+    { id: 'clients', label: t.nav.clients, icon: Users },
     { id: 'messages', label: t.nav.messages, icon: MessageSquare },
     { id: 'settings', label: t.nav.settings, icon: Settings },
   ];
 
   const activeMeta = navItems.find((n) => n.id === activeSection) ?? navItems[0];
   const ActiveIcon = activeMeta.icon;
+  const isLocked = shift.status === 'idle' && !watchMode;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900">
+    <>
+      <div
+        className={`flex h-screen overflow-hidden bg-slate-50 text-slate-900 ${
+          dailyReportOpen ? 'no-print' : ''
+        }`}
+      >
       {mobileOpen && (
         <div
           className="fixed inset-0 z-30 bg-slate-900/30 backdrop-blur-xs lg:hidden"
@@ -179,7 +339,7 @@ export function CashierPanel({
         <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-5">
           {!collapsed && (
             <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-              Kassir menyusi
+              {sc.menuTitle}
             </p>
           )}
           {navItems.map((item) => {
@@ -249,7 +409,11 @@ export function CashierPanel({
       {/* Main Content */}
       <div className="flex h-screen min-w-0 flex-1 flex-col overflow-y-auto">
         <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur-xs">
-          <div className="mx-auto flex h-[73px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <div
+            className={`mx-auto flex min-h-[73px] w-full items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8 ${
+              activeSection === 'reports' ? 'max-w-none' : 'max-w-7xl'
+            }`}
+          >
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -274,22 +438,85 @@ export function CashierPanel({
               </div>
             </div>
 
-            <LanguageSwitcher />
+            <div className="flex items-center gap-3">
+              {shift.status !== 'idle' && (
+                <div className="flex flex-col items-end gap-1">
+                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-xs font-bold text-emerald-700">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+                    <span>LIVE: {elapsedFormatted}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setZReportOpen(true)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1 text-[11px] font-bold tracking-wide text-white uppercase shadow-xs transition-colors hover:bg-emerald-700"
+                  >
+                    <ReceiptText className="h-3 w-3" />
+                    <span>{sc.zReportBtn}</span>
+                  </button>
+                </div>
+              )}
+
+              <LanguageSwitcher />
+            </div>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          {activeSection === 'treasury' && (
-            <>
-              <CashierKpiCards summary={summary} />
+        <main
+          className={`mx-auto w-full flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 ${
+            activeSection === 'reports' ? 'max-w-none' : 'max-w-7xl'
+          }`}
+        >
+          {activeSection === 'treasury' &&
+            (isLocked ? (
+              <div className="mx-auto mt-10 max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 text-center shadow-sm">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/80">
+                  <Lock className="h-8 w-8" />
+                </div>
+                <h2 className="mt-4 text-lg font-bold text-slate-900">
+                  {sc.lockedTitle}
+                </h2>
+                <p className="mt-1.5 text-sm text-slate-500">
+                  {sc.lockedDescPrefix}{' '}
+                  <strong className="text-slate-700">{sc.startShiftBtn}</strong>{' '}
+                  {sc.lockedDescSuffix}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPinModalOpen(true)}
+                  className="mt-6 inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-xs font-bold tracking-wide text-white uppercase shadow-md shadow-emerald-600/20 transition-all hover:bg-emerald-700"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  {sc.startShiftBtn}
+                </button>
+              </div>
+            ) : (
+              <>
+                <CashierKpiCards summary={summary} />
 
-              <PendingApprovalsSection
-                orders={orders}
-                onApprove={handleApproveOrder}
-                onReject={handleRejectOrder}
-              />
-            </>
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+                  <div className="xl:col-span-8">
+                    <PendingApprovalsSection
+                      orders={orders}
+                      treasuryEntries={treasuryEntries}
+                      onApprove={handleApproveOrder}
+                      onReject={handleRejectOrder}
+                    />
+                  </div>
+                  <div className="xl:col-span-4">
+                    <ManualEntryCard onSubmitEntry={handleManualEntry} />
+                  </div>
+                </div>
+              </>
+            ))}
+
+          {activeSection === 'reports' && (
+            <TransactionsReportsSection
+              orders={orders}
+              treasuryEntries={treasuryEntries}
+            />
           )}
+
+          {activeSection === 'clients' && <ClientsPanel />}
 
           {activeSection === 'messages' && (
             <MessagesCenter currentUser={currentUser} />
@@ -299,5 +526,42 @@ export function CashierPanel({
         </main>
       </div>
     </div>
+
+      {pinModalOpen && (
+        <ShiftPinModal
+          operatorId={currentUser.id}
+          operatorName={currentUser.fullName}
+          onClose={() => setPinModalOpen(false)}
+          onSuccess={handleStartShiftSuccess}
+        />
+      )}
+
+      {zReportOpen && (
+        <ZReportModal
+          summary={summary}
+          shiftElapsedFormatted={elapsedFormatted}
+          onClose={() => setZReportOpen(false)}
+          onOpenDailyReport={() => {
+            downloadDailyReportPdf({
+              summary,
+              orders,
+              treasuryEntries,
+              language,
+            });
+          }}
+          onCloseShift={handleCloseShift}
+        />
+      )}
+
+      {dailyReportOpen && (
+        <DailyReportModal
+          summary={summary}
+          orders={orders}
+          treasuryEntries={treasuryEntries}
+          cashierName={currentUser.fullName}
+          onClose={() => setDailyReportOpen(false)}
+        />
+      )}
+    </>
   );
 }

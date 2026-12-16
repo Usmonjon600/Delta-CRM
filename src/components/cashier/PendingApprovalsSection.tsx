@@ -1,15 +1,18 @@
 import { CheckCircle2, Clock, XCircle } from 'lucide-react';
 import { formatUzs } from '../../services/clientsService';
 import type { OperatorOrder } from '../../services/operatorService';
+import type { TreasuryEntry } from '../../services/treasuryService';
 
 interface PendingApprovalsSectionProps {
   orders: OperatorOrder[];
+  treasuryEntries: TreasuryEntry[];
   onApprove: (orderId: string) => void;
   onReject: (orderId: string) => void;
 }
 
 export function PendingApprovalsSection({
   orders,
+  treasuryEntries,
   onApprove,
   onReject,
 }: PendingApprovalsSectionProps) {
@@ -19,7 +22,7 @@ export function PendingApprovalsSection({
   return (
     <div className="space-y-6">
       {/* Pending Approvals */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs">
+      <section className="flex min-h-[380px] flex-col rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-200/70">
@@ -41,14 +44,19 @@ export function PendingApprovalsSection({
         </div>
 
         {pendingOrders.length === 0 ? (
-          <div className="py-10 text-center text-sm text-slate-400">
+          <div className="flex flex-1 items-center justify-center py-12 text-center text-sm text-slate-400">
             Hozircha kutilayotgan tasdiqlar mavjud emas.
           </div>
         ) : (
           <div className="mt-4 space-y-3">
             {pendingOrders.map((ord) => {
               const serviceSummary = ord.services
-                .map((s) => `${s.name} (${s.category})`)
+                .map(
+                  (s) =>
+                    `${s.name} (${s.category}${
+                      s.mixedDetails ? ` — ${s.mixedDetails}` : ''
+                    })`
+                )
                 .join(', ');
 
               return (
@@ -120,13 +128,66 @@ export function PendingApprovalsSection({
         )}
       </section>
 
-      {/* Processed History */}
-      {processedOrders.length > 0 && (
+      {/* Processed History (Orders + Manual Treasury Entries) */}
+      {(processedOrders.length > 0 || treasuryEntries.length > 0) && (
         <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs">
           <h3 className="border-b border-slate-100 pb-3 text-sm font-bold tracking-wide text-slate-900 uppercase">
-            Qayta ishlangan operatsiyalar ({processedOrders.length})
+            Qayta ishlangan operatsiyalar / Tarix (
+            {processedOrders.length + treasuryEntries.length})
           </h3>
           <div className="mt-3 divide-y divide-slate-100">
+            {treasuryEntries.slice(0, 10).map((entry) => {
+              const isIncome = entry.type === 'income';
+              const isTransfer = entry.type === 'transfer';
+              return (
+                <div
+                  key={entry.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
+                >
+                  <div>
+                    <p className="font-semibold text-slate-900">
+                      {entry.operationType}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      {entry.description} ·{' '}
+                      {entry.method === 'card' ? 'Karta' : 'Naqd'} ·{' '}
+                      {entry.time ?? entry.date}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <p
+                      className={`font-bold tabular-nums ${
+                        isIncome
+                          ? 'text-emerald-600'
+                          : isTransfer
+                            ? 'text-sky-600'
+                            : 'text-rose-600'
+                      }`}
+                    >
+                      {isIncome ? '+' : isTransfer ? '⇄ ' : '-'}
+                      {formatUzs(entry.amount)}
+                    </p>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        isIncome
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                          : isTransfer
+                            ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200'
+                            : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'
+                      }`}
+                    >
+                      {isIncome
+                        ? 'KIRIM'
+                        : isTransfer
+                          ? "O'TKAZMA"
+                          : 'CHIQIM'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+
             {processedOrders.slice(0, 10).map((ord) => {
               const isApproved = ord.approvalStatus === 'APPROVED';
               return (

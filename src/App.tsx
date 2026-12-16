@@ -9,6 +9,7 @@ import { MessagesCenter } from './components/MessagesCenter';
 import { PeriodFilter } from './components/PeriodFilter';
 import { Sidebar, type NavSection } from './components/Sidebar';
 import { TransactionsTable } from './components/TransactionsTable';
+import { LandingPage } from './components/auth/LandingPage';
 import { LoginPage } from './components/auth/LoginPage';
 import { CashierPanel } from './components/cashier/CashierPanel';
 import { ClientsPanel } from './components/clients/ClientsPanel';
@@ -46,6 +47,7 @@ function getDefaultDateForPeriod(period: PeriodType): string {
 export function App() {
   const { t } = useLanguage();
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(getAuthSession);
+  const [showLogin, setShowLogin] = useState(false);
   const [watchTarget, setWatchTargetState] = useState<AuthUser | null>(
     getWatchTarget
   );
@@ -112,12 +114,21 @@ export function App() {
   };
 
   if (!currentUser) {
-    return <LoginPage onLoginSuccess={(user) => setCurrentUser(user)} />;
+    if (!showLogin) {
+      return <LandingPage onEnterLogin={() => setShowLogin(true)} />;
+    }
+    return (
+      <LoginPage
+        onLoginSuccess={(user) => setCurrentUser(user)}
+        onBack={() => setShowLogin(false)}
+      />
+    );
   }
 
   // Admin Watch Mode (Kuzatuv rejimi)
   if (currentUser.role === 'ADMIN' && watchTarget) {
-    if (watchTarget.role === 'OPERATOR') {
+    const targetRole = watchTarget.role.toUpperCase();
+    if (targetRole === 'OPERATOR') {
       return (
         <OperatorPanel
           key={watchTarget.id}
@@ -128,7 +139,7 @@ export function App() {
       );
     }
 
-    if (watchTarget.role === 'CASHIER') {
+    if (targetRole === 'CASHIER') {
       return (
         <CashierPanel
           key={watchTarget.id}

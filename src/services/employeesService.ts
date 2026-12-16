@@ -139,6 +139,24 @@ export const INITIAL_EMPLOYEES: Employee[] = [
 ];
 
 /**
+ * Barcha xodimlar ro'yxatini (localStorage / INITIAL_EMPLOYEES) qaytaradi.
+ */
+export function getEmployeesList(): Employee[] {
+  try {
+    const raw = localStorage.getItem(EMPLOYEES_STORAGE_KEY);
+    if (!raw) return INITIAL_EMPLOYEES;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return INITIAL_EMPLOYEES;
+    return parsed.filter(
+      (item): item is Employee =>
+        Boolean(item) && typeof item === 'object' && typeof item.id === 'string'
+    );
+  } catch {
+    return INITIAL_EMPLOYEES;
+  }
+}
+
+/**
  * ID bo'yicha xodimning eng so'nggi ma'lumotini (localStorage / INITIAL_EMPLOYEES) qaytaradi.
  */
 export function getEmployeeById(employeeId: string): Employee | null {

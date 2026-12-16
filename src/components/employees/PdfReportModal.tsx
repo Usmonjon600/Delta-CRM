@@ -38,7 +38,7 @@ export function PdfReportModal({
             <div>
               <h3 className="text-base font-bold text-slate-900">{title}</h3>
               <p className="text-xs text-slate-500">
-                DELTA Edu &amp; Visa · {PERIOD_NAME[period]} hisobot
+                DELTA Xizmatlar · {PERIOD_NAME[period]} hisobot
               </p>
             </div>
           </div>

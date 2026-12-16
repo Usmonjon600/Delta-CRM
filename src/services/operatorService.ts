@@ -8,6 +8,7 @@ export interface ServiceRow {
   id: string;
   name: string;
   category: ServiceCategory;
+  mixedDetails?: string;
   fee: number;
   price: number;
 }
@@ -30,6 +31,7 @@ export interface OperatorOrder {
   attachmentName?: string;
   createdDate: string; // YYYY-MM-DD
   createdAt: string; // HH:MM
+  approvedAt?: number;
   approvalStatus: OrderApprovalStatus;
 }
 
@@ -92,10 +94,7 @@ export function getOperatorOrders(): OperatorOrder[] {
         typeof item.operatorShareAmount === 'number'
           ? item.operatorShareAmount
           : Math.round((totalAmount * sharePercent) / 100);
-      const profitAmount =
-        typeof item.profitAmount === 'number'
-          ? item.profitAmount
-          : totalAmount - totalFee - operatorShareAmount;
+      const profitAmount = Math.max(0, totalAmount - totalFee);
       return {
         ...item,
         orderCode:
@@ -134,8 +133,9 @@ export function updateOperatorOrderStatus(
   approvalStatus: 'APPROVED' | 'REJECTED'
 ): OperatorOrder[] {
   const current = getOperatorOrders();
+  const now = Date.now();
   const next = current.map((ord) =>
-    ord.id === orderId ? { ...ord, approvalStatus } : ord
+    ord.id === orderId ? { ...ord, approvalStatus, approvedAt: now } : ord
   );
   persistOrders(next);
   return next;

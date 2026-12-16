@@ -62,7 +62,7 @@ export function BadgeTab({ employees }: BadgeTabProps) {
       <rect width="380" height="220" rx="16" fill="#ffffff" stroke="#10b981" stroke-width="2"/>
       <rect width="380" height="52" rx="16" fill="#059669"/>
       ${logoImageTag}
-      <text x="58" y="32" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="bold">DELTA Edu &amp; Visa</text>
+      <text x="58" y="32" fill="#ffffff" font-family="Arial, sans-serif" font-size="16" font-weight="bold">DELTA Xizmatlar</text>
       <text x="310" y="31" fill="#d1fae5" font-family="monospace" font-size="12" font-weight="bold">${emp.code}</text>
       <text x="20" y="92" fill="#0f172a" font-family="Arial, sans-serif" font-size="18" font-weight="bold">${emp.fullName}</text>
       <text x="20" y="118" fill="#059669" font-family="Arial, sans-serif" font-size="13" font-weight="bold">${emp.role} · ${emp.department}</text>
@@ -125,7 +125,7 @@ export function BadgeTab({ employees }: BadgeTabProps) {
                     <DeltaMark className="h-full w-full" />
                   </div>
                   <span className="text-sm font-bold tracking-tight">
-                    DELTA Edu &amp; Visa
+                    DELTA Xizmatlar
                   </span>
                 </div>
                 <span className="rounded-md bg-white/15 px-2 py-0.5 font-mono text-xs font-semibold">

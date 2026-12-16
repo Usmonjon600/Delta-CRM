@@ -53,7 +53,12 @@ function toTransactionsList(
         type: 'income',
         direction: 'Edu',
         description: `${ord.clientName} — ${ord.services
-          .map((s) => `${s.name} (${s.category})`)
+          .map(
+            (s) =>
+              `${s.name} (${s.category}${
+                s.mixedDetails ? ` — ${s.mixedDetails}` : ''
+              })`
+          )
           .join(', ')}`,
         amount: paidAmount,
         category: `${ord.paymentMethod} · OP: ${ord.operatorName}`,
@@ -62,14 +67,21 @@ function toTransactionsList(
   }
 
   for (const entry of entries) {
+    if (entry.type === 'transfer') continue;
     list.push({
       id: entry.id,
-      date: entry.date,
+      date: entry.time ? `${entry.date} · ${entry.time}` : entry.date,
       type: entry.type,
       direction: entry.method === 'card' ? 'Visa' : 'Edu',
-      description: entry.description,
+      description: `${entry.operationType}${
+        entry.description && entry.description !== entry.operationType
+          ? ` — ${entry.description}`
+          : ''
+      }`,
       amount: entry.amount,
-      category: entry.method === 'card' ? 'Karta' : 'Naqd',
+      category: `${entry.method === 'card' ? 'Karta' : 'Naqd'}${
+        entry.cashierName ? ` · ${entry.cashierName}` : ''
+      }`,
     });
   }
 

@@ -13,6 +13,8 @@ import {
 import type { AuthUser } from '../../services/authService';
 import {
   addClientDebt,
+  CLIENTS_STORAGE_KEY,
+  CLIENTS_SYNC_EVENT,
   createClient,
   formatUzs,
   getClients,
@@ -45,11 +47,16 @@ const SERVICE_NAME_OPTIONS = ['Davlat xizmatlari', 'Boshqa xizmatlar'] as const;
 
 const PAYMENT_METHODS: PaymentMethod[] = ['Naqd', 'Qarzga'];
 
+function isMixedServiceType(category: string): boolean {
+  return /\(Aralash\)/i.test(category);
+}
+
 function createEmptyRow(defaultType?: ServiceTypeItem): ServiceRow {
   return {
     id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: SERVICE_NAME_OPTIONS[0],
     category: defaultType?.name ?? 'Consulting',
+    mixedDetails: '',
     fee: defaultType?.price ?? 0,
     price: 0,
   };
@@ -96,6 +103,21 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const syncClients = () => setClients(getClients());
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === CLIENTS_STORAGE_KEY || e.key === null) {
+        syncClients();
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(CLIENTS_SYNC_EVENT, syncClients);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(CLIENTS_SYNC_EVENT, syncClients);
+    };
   }, []);
 
   useEffect(() => {
@@ -201,11 +223,19 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
     const authoritativeServices = getServiceTypes();
     const authoritativeEmployee = getEmployeeById(currentUser.id);
     const enforcedRows = validRows.map((r) => {
+      if (isMixedServiceType(r.category)) {
+        return {
+          ...r,
+          mixedDetails: r.mixedDetails?.trim() || undefined,
+          fee: Math.max(0, Number(r.fee) || 0),
+        };
+      }
       const matchedService = authoritativeServices.find(
         (s) => s.name === r.category
       );
       return {
         ...r,
+        mixedDetails: undefined,
         fee: matchedService ? matchedService.price : 0,
       };
     });
@@ -244,7 +274,7 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
     const operatorShareAmount = Math.round(
       (totalAmount * enforcedSharePercent) / 100
     );
-    const profitAmount = totalAmount - enforcedTotalFee - operatorShareAmount;
+    const profitAmount = Math.max(0, totalAmount - enforcedTotalFee);
     const now = new Date();
 
     const newOrder: OperatorOrder = {
@@ -435,12 +465,14 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
           </div>
 
           <div className="mt-4 space-y-3">
-            {rows.map((row) => (
+            {rows.map((row) => {
+              const isMixed = isMixedServiceType(row.category);
+              return (
               <div
                 key={row.id}
                 className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-100 bg-slate-50/60 p-3 sm:grid-cols-12 sm:items-end"
               >
-                <div className="sm:col-span-4">
+                <div className={isMixed ? 'sm:col-span-3' : 'sm:col-span-4'}>
                   <label className="mb-1 block text-[10px] font-semibold text-slate-500 uppercase">
                     Xizmat
                   </label>
@@ -459,7 +491,7 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
                   </select>
                 </div>
 
-                <div className="sm:col-span-3">
+                <div className={isMixed ? 'sm:col-span-2' : 'sm:col-span-3'}>
                   <label className="mb-1 block text-[10px] font-semibold text-slate-500 uppercase">
                     Xizmat turi
                   </label>
@@ -472,6 +504,9 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
                       );
                       handleRowChange(row.id, {
                         category: selectedName,
+                        mixedDetails: isMixedServiceType(selectedName)
+                          ? row.mixedDetails ?? ''
+                          : '',
                         fee: matched ? matched.price : row.fee,
                       });
                     }}
@@ -485,21 +520,54 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
                   </select>
                 </div>
 
+                {isMixed && (
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[10px] font-semibold text-emerald-700 uppercase">
+                      Tafsilot / Izoh
+                    </label>
+                    <input
+                      type="text"
+                      value={row.mixedDetails ?? ''}
+                      onChange={(e) =>
+                        handleRowChange(row.id, { mixedDetails: e.target.value })
+                      }
+                      placeholder="Izoh yozing..."
+                      className="w-full rounded-lg border border-emerald-300 bg-white px-2.5 py-2 text-xs text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                    />
+                  </div>
+                )}
+
                 <div className="sm:col-span-2">
                   <label className="mb-1 flex items-center gap-1 text-[10px] font-semibold text-slate-500 uppercase">
                     <span>Boji / Xarajat</span>
-                    <Lock className="h-3 w-3 text-slate-400" />
+                    {!isMixed && <Lock className="h-3 w-3 text-slate-400" />}
                   </label>
-                  <input
-                    type="number"
-                    readOnly
-                    disabled
-                    tabIndex={-1}
-                    value={row.fee}
-                    onWheel={(e) => e.currentTarget.blur()}
-                    onKeyDown={(e) => e.preventDefault()}
-                    className="w-full cursor-not-allowed select-none rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-600 tabular-nums outline-none"
-                  />
+                  {isMixed ? (
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={row.fee || ''}
+                      onChange={(e) =>
+                        handleRowChange(row.id, {
+                          fee: Math.max(0, Number(e.target.value) || 0),
+                        })
+                      }
+                      placeholder="0"
+                      className="w-full rounded-lg border border-emerald-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-900 tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                    />
+                  ) : (
+                    <input
+                      type="number"
+                      readOnly
+                      disabled
+                      tabIndex={-1}
+                      value={row.fee}
+                      onWheel={(e) => e.currentTarget.blur()}
+                      onKeyDown={(e) => e.preventDefault()}
+                      className="w-full cursor-not-allowed select-none rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-600 tabular-nums outline-none"
+                    />
+                  )}
                 </div>
 
                 <div className="sm:col-span-2">
@@ -533,7 +601,8 @@ export function OperatorWorkspace({ currentUser }: OperatorWorkspaceProps) {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Total, Payment Method, Share %, Attachment */}
