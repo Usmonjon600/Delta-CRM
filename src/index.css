@@ -24,12 +24,14 @@ html.dark .bg-slate-50 {
 }
 
 html.dark .bg-white,
-html.dark .bg-white\/95 {
+html.dark .bg-white\/95,
+html.dark .bg-white\/90 {
   background-color: #151e31 !important;
 }
 
-html.dark .bg-gradient-to-br {
-  background-image: linear-gradient(to bottom right, #151e31, #13252a) !important;
+html.dark .bg-gradient-to-br,
+html.dark .bg-gradient-to-b {
+  background-image: linear-gradient(to bottom right, #0b1120, #0f1a2b) !important;
 }
 
 html.dark .bg-slate-50\/80,

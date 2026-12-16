@@ -11,7 +11,6 @@ import {
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { Language } from '../../i18n/translations';
 import { DeltaMark } from '../BrandLogo';
-import { LanguageSwitcher } from '../LanguageSwitcher';
 
 interface LandingPageProps {
   onEnterLogin: () => void;
@@ -187,10 +186,7 @@ export function LandingPage({ onEnterLogin }: LandingPageProps) {
   const c = COPY[language];
 
   return (
-    <div
-      data-light-surface="true"
-      className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-emerald-50/30 text-slate-900"
-    >
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-emerald-50/30 text-slate-900">
       {/* Top Navbar */}
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-sm">
         <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
@@ -207,7 +203,6 @@ export function LandingPage({ onEnterLogin }: LandingPageProps) {
           </div>
 
           <div className="flex items-center gap-3">
-            <LanguageSwitcher />
             <button
               type="button"
               onClick={onEnterLogin}

@@ -9,7 +9,11 @@ interface BalanceTabProps {
   period: PeriodType;
   onPeriodChange: (period: PeriodType) => void;
   records: EmployeeBalanceRecord[];
-  onPayEmployee: (employeeId: string, amount: number) => void;
+  onPayEmployee: (
+    employeeId: string,
+    amount: number,
+    mode: 'balance' | 'loan'
+  ) => void;
 }
 
 const PERIOD_BUTTONS: { value: PeriodType; label: string }[] = [
@@ -25,6 +29,9 @@ export function BalanceTab({
   onPayEmployee,
 }: BalanceTabProps) {
   const [payInputs, setPayInputs] = useState<Record<string, string>>({});
+  const [payModes, setPayModes] = useState<Record<string, 'balance' | 'loan'>>(
+    {}
+  );
   const [pdfModal, setPdfModal] = useState<{
     title: string;
     records: EmployeeBalanceRecord[];
@@ -34,7 +41,8 @@ export function BalanceTab({
     const raw = payInputs[employeeId] ?? '';
     const amount = Number(raw);
     if (!Number.isFinite(amount) || amount <= 0) return;
-    onPayEmployee(employeeId, amount);
+    const mode = payModes[employeeId] ?? 'balance';
+    onPayEmployee(employeeId, amount, mode);
     setPayInputs((prev) => ({ ...prev, [employeeId]: '' }));
   };
 
@@ -132,7 +140,13 @@ export function BalanceTab({
                     {formatCurrency(rec.moneyReceived)}
                   </td>
 
-                  <td className="whitespace-nowrap px-2 py-3 text-right font-bold text-emerald-700 tabular-nums">
+                  <td
+                    className={`whitespace-nowrap px-2 py-3 text-right font-bold tabular-nums ${
+                      rec.currentBalance < 0
+                        ? 'text-rose-600'
+                        : 'text-emerald-700'
+                    }`}
+                  >
                     {formatCurrency(rec.currentBalance)}
                   </td>
 
@@ -174,14 +188,30 @@ export function BalanceTab({
                     </span>
                   </td>
 
-                  <td className="whitespace-nowrap px-2.5 py-3 text-right">
+                  <td className="whitespace-nowrap px-2 py-3 text-right">
                     <div className="inline-flex items-center gap-1">
+                      <select
+                        value={payModes[rec.employeeId] ?? 'balance'}
+                        onChange={(e) =>
+                          setPayModes((prev) => ({
+                            ...prev,
+                            [rec.employeeId]: e.target.value as
+                              | 'balance'
+                              | 'loan',
+                          }))
+                        }
+                        aria-label="To'lov turi"
+                        className="cursor-pointer rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-[11px] font-semibold text-slate-700 outline-none focus:border-emerald-500"
+                      >
+                        <option value="balance">Balansdan</option>
+                        <option value="loan">Qarz qilib</option>
+                      </select>
                       <input
                         type="number"
                         min={0}
-                        step={50000}
+                        step={10000}
                         placeholder="Summa"
-                        title="Balansdan to'lov summasi"
+                        title="To'lov summasi"
                         value={payInputs[rec.employeeId] ?? ''}
                         onChange={(e) =>
                           setPayInputs((prev) => ({
@@ -189,7 +219,7 @@ export function BalanceTab({
                             [rec.employeeId]: e.target.value,
                           }))
                         }
-                        className="w-16 rounded-lg border border-slate-200 px-1.5 py-1 text-[11px] text-slate-800 outline-none focus:border-emerald-500"
+                        className="w-20 rounded-lg border border-slate-200 px-1.5 py-1 text-[11px] text-slate-800 outline-none focus:border-emerald-500"
                       />
                       <button
                         type="button"

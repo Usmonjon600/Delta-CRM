@@ -28,10 +28,14 @@ import {
   getElapsedSeconds,
   getPauseRemainingSeconds,
   loadShiftState,
+  recordShiftBreak,
+  recordShiftEnd,
+  recordShiftStart,
   saveShiftState,
   type OperatorShiftState,
 } from '../../services/shiftService';
 import { BrandLogo } from '../BrandLogo';
+import { ConfirmCloseShiftModal } from '../ConfirmCloseShiftModal';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import { MessagesCenter } from '../MessagesCenter';
 import { ClientsPanel } from '../clients/ClientsPanel';
@@ -73,6 +77,7 @@ export function OperatorPanel({
   );
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pauseModalOpen, setPauseModalOpen] = useState(false);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -97,6 +102,7 @@ export function OperatorPanel({
             ? Math.max(0, Math.floor((now - prev.breakStartedAt) / 1000))
             : (prev.pauseDurationMinutes ?? 1) * 60;
           const actualDurationLabel = formatActualBreakDurationUz(actualSeconds);
+          recordShiftBreak(currentUser.id, actualSeconds);
           appendMessage(
             currentUser,
             `${reason} — Tanaffus vaqti: ${actualDurationLabel} — tanaffus yakunlandi, ish avtomatik davom ettirildi (${formatCurrentTime()})`,
@@ -138,6 +144,7 @@ export function OperatorPanel({
       pauseEndsAt: null,
     });
     setPinModalOpen(false);
+    recordShiftStart(currentUser.id, now);
     appendMessage(currentUser, `Ishni boshladi (${formatCurrentTime()})`);
   };
 
@@ -184,6 +191,7 @@ export function OperatorPanel({
       breakStartedAt: null,
       pauseEndsAt: null,
     });
+    recordShiftBreak(currentUser.id, actualSeconds);
     appendMessage(
       currentUser,
       `${reason} — Tanaffus vaqti: ${actualDurationLabel} — ish davom ettirildi (${formatCurrentTime()})`,
@@ -196,7 +204,10 @@ export function OperatorPanel({
   };
 
   const handleFinishShift = () => {
+    const finalElapsed = getElapsedSeconds(shift, Date.now());
+    recordShiftEnd(currentUser.id, finalElapsed);
     setPauseModalOpen(false);
+    setConfirmCloseOpen(false);
     setShift({
       status: 'idle',
       accumulatedSeconds: 0,
@@ -442,7 +453,7 @@ export function OperatorPanel({
 
                   <button
                     type="button"
-                    onClick={handleFinishShift}
+                    onClick={() => setConfirmCloseOpen(true)}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-100"
                   >
                     <Square className="h-3.5 w-3.5 fill-current" />
@@ -504,6 +515,15 @@ export function OperatorPanel({
         <PauseShiftModal
           onClose={() => setPauseModalOpen(false)}
           onConfirm={handleConfirmPause}
+        />
+      )}
+
+      {confirmCloseOpen && (
+        <ConfirmCloseShiftModal
+          roleLabel="OPERATOR"
+          elapsedFormatted={formatDurationHMS(elapsedSeconds)}
+          onCancel={() => setConfirmCloseOpen(false)}
+          onConfirm={handleFinishShift}
         />
       )}
     </div>

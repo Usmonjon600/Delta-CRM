@@ -55,9 +55,73 @@ function readFileAsDataUrl(
 ) {
   const reader = new FileReader();
   reader.onload = () => {
-    if (typeof reader.result === 'string') {
-      callback(reader.result);
-    }
+    const rawResult = reader.result;
+    if (typeof rawResult !== 'string') return;
+
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 400;
+      const srcW = img.naturalWidth || img.width;
+      const srcH = img.naturalHeight || img.height;
+
+      // Keep small sharp images untouched
+      if (!srcW || !srcH || (srcW <= maxDim && srcH <= maxDim)) {
+        callback(rawResult);
+        return;
+      }
+
+      // Step-down halving for crisp, non-blurry downsampling
+      let curW = srcW;
+      let curH = srcH;
+      let curCanvas = document.createElement('canvas');
+      curCanvas.width = curW;
+      curCanvas.height = curH;
+      const curCtx = curCanvas.getContext('2d');
+      if (!curCtx) {
+        callback(rawResult);
+        return;
+      }
+      curCtx.imageSmoothingEnabled = true;
+      curCtx.imageSmoothingQuality = 'high';
+      curCtx.drawImage(img, 0, 0, curW, curH);
+
+      const scale = Math.min(maxDim / srcW, maxDim / srcH);
+      const targetW = Math.max(1, Math.round(srcW * scale));
+      const targetH = Math.max(1, Math.round(srcH * scale));
+
+      while (curW * 0.5 > targetW && curH * 0.5 > targetH) {
+        const nextW = Math.max(targetW, Math.round(curW * 0.5));
+        const nextH = Math.max(targetH, Math.round(curH * 0.5));
+        const stepCanvas = document.createElement('canvas');
+        stepCanvas.width = nextW;
+        stepCanvas.height = nextH;
+        const stepCtx = stepCanvas.getContext('2d');
+        if (!stepCtx) break;
+        stepCtx.imageSmoothingEnabled = true;
+        stepCtx.imageSmoothingQuality = 'high';
+        stepCtx.drawImage(curCanvas, 0, 0, curW, curH, 0, 0, nextW, nextH);
+        curCanvas = stepCanvas;
+        curW = nextW;
+        curH = nextH;
+      }
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = targetW;
+      outCanvas.height = targetH;
+      const outCtx = outCanvas.getContext('2d');
+      if (!outCtx) {
+        callback(rawResult);
+        return;
+      }
+      outCtx.imageSmoothingEnabled = true;
+      outCtx.imageSmoothingQuality = 'high';
+      outCtx.drawImage(curCanvas, 0, 0, curW, curH, 0, 0, targetW, targetH);
+
+      const mime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      callback(outCanvas.toDataURL(mime, 0.9));
+    };
+    img.onerror = () => callback(rawResult);
+    img.src = rawResult;
   };
   reader.readAsDataURL(file);
 }
@@ -448,7 +512,7 @@ export function EmployeeFormModal({
                   <img
                     src={avatarUrl}
                     alt="Avatar preview"
-                    className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-emerald-500/30"
+                    className="h-11 w-11 shrink-0 rounded-full object-cover object-center ring-2 ring-emerald-500/30"
                   />
                 ) : (
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">

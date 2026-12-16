@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download, Printer, QrCode } from 'lucide-react';
 import type { Employee } from '../../types/employees';
 import { DeltaMark } from '../BrandLogo';
+import { EmployeeAvatar } from './EmployeeAvatar';
 
 interface BadgeTabProps {
   employees: Employee[];
@@ -105,12 +106,6 @@ export function BadgeTab({ employees }: BadgeTabProps) {
         className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
       >
         {employees.map((emp) => {
-          const initials = emp.fullName
-            .split(' ')
-            .slice(0, 2)
-            .map((p) => p[0])
-            .join('')
-            .toUpperCase();
           const isPrintTarget = activePrintEmployeeId === emp.id;
 
           return (
@@ -135,17 +130,14 @@ export function BadgeTab({ employees }: BadgeTabProps) {
 
               <div className="p-5">
                 <div className="flex items-center gap-4">
-                  {emp.avatarUrl ? (
-                    <img
-                      src={emp.avatarUrl}
-                      alt={emp.fullName}
-                      className="h-16 w-16 shrink-0 rounded-2xl object-cover ring-1 ring-emerald-200"
-                    />
-                  ) : (
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-lg font-bold text-emerald-700 ring-1 ring-emerald-200">
-                      {initials}
-                    </div>
-                  )}
+                  <EmployeeAvatar
+                    src={emp.avatarUrl}
+                    name={emp.fullName}
+                    sizeClass="h-20 w-20"
+                    roundedClass="rounded-2xl"
+                    textSizeClass="text-lg"
+                    className="ring-1 ring-emerald-200"
+                  />
                   <div className="min-w-0">
                     <h3 className="truncate text-base font-bold text-slate-900">
                       {emp.fullName}

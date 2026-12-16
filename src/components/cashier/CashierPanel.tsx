@@ -29,6 +29,8 @@ import {
   formatDurationHMS,
   getElapsedSeconds,
   loadShiftState,
+  recordShiftEnd,
+  recordShiftStart,
   saveShiftState,
   type OperatorShiftState,
 } from '../../services/shiftService';
@@ -47,6 +49,7 @@ import {
   type TreasurySummary,
 } from '../../services/treasuryService';
 import { BrandLogo } from '../BrandLogo';
+import { ConfirmCloseShiftModal } from '../ConfirmCloseShiftModal';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import { MessagesCenter } from '../MessagesCenter';
 import { ClientsPanel } from '../clients/ClientsPanel';
@@ -138,6 +141,7 @@ export function CashierPanel({
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [zReportOpen, setZReportOpen] = useState(false);
   const [dailyReportOpen, setDailyReportOpen] = useState(false);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
 
   useEffect(() => {
     saveShiftState(currentUser.id, shift);
@@ -171,10 +175,13 @@ export function CashierPanel({
       pauseEndsAt: null,
     });
     setPinModalOpen(false);
+    recordShiftStart(currentUser.id, now);
     appendMessage(currentUser, `Ishni boshladi (${formattedTime})`);
   };
 
   const handleCloseShift = () => {
+    const finalElapsed = getElapsedSeconds(shift, Date.now());
+    recordShiftEnd(currentUser.id, finalElapsed);
     closeTreasuryShift(currentUser.fullName);
     setSummary(getTreasurySummary());
     setShift({
@@ -188,6 +195,7 @@ export function CashierPanel({
     });
     setZReportOpen(false);
     setDailyReportOpen(false);
+    setConfirmCloseOpen(false);
   };
 
   useEffect(() => {
@@ -549,7 +557,16 @@ export function CashierPanel({
               language,
             });
           }}
-          onCloseShift={handleCloseShift}
+          onCloseShift={() => setConfirmCloseOpen(true)}
+        />
+      )}
+
+      {confirmCloseOpen && (
+        <ConfirmCloseShiftModal
+          roleLabel="CASHIER"
+          elapsedFormatted={elapsedFormatted}
+          onCancel={() => setConfirmCloseOpen(false)}
+          onConfirm={handleCloseShift}
         />
       )}
 

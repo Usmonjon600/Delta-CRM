@@ -1,4 +1,5 @@
 import type { EmployeeWorkLog } from '../../types/employees';
+import { EmployeeAvatar } from './EmployeeAvatar';
 
 interface ActivityTabProps {
   workLogs: EmployeeWorkLog[];
@@ -19,13 +20,6 @@ export function ActivityTab({ workLogs = [] }: ActivityTabProps) {
       className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
     >
       {workLogs.map((log) => {
-        const initials = log.employeeName
-          .split(' ')
-          .slice(0, 2)
-          .map((p) => p[0])
-          .join('')
-          .toUpperCase();
-
         return (
           <article
             key={log.employeeId}
@@ -34,17 +28,14 @@ export function ActivityTab({ workLogs = [] }: ActivityTabProps) {
             {/* Card Header */}
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex min-w-0 items-center gap-3">
-                {log.avatarUrl ? (
-                  <img
-                    src={log.avatarUrl}
-                    alt={log.employeeName}
-                    className="h-11 w-11 shrink-0 rounded-xl object-cover ring-1 ring-emerald-200"
-                  />
-                ) : (
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-sm font-bold text-emerald-700 ring-1 ring-emerald-200/80">
-                    {initials}
-                  </div>
-                )}
+                <EmployeeAvatar
+                  src={log.avatarUrl}
+                  name={log.employeeName}
+                  sizeClass="h-11 w-11"
+                  roundedClass="rounded-xl"
+                  textSizeClass="text-sm"
+                  className="ring-1 ring-emerald-200"
+                />
 
                 <div className="min-w-0">
                   <h3 className="truncate text-sm font-bold tracking-tight text-slate-900 uppercase">

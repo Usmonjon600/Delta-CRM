@@ -8,6 +8,7 @@ import {
   Search,
 } from 'lucide-react';
 import type { Employee, EmployeeStatus } from '../../types/employees';
+import { EmployeeAvatar } from './EmployeeAvatar';
 import {
   EmployeeFormModal,
   type EmployeeFormPayload,
@@ -103,12 +104,6 @@ export function EmployeesTab({
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filtered.map((emp) => {
-                const initials = emp.fullName
-                  .split(' ')
-                  .slice(0, 2)
-                  .map((p) => p[0])
-                  .join('')
-                  .toUpperCase();
                 const isBlocked = emp.status === 'BLOCKED';
 
                 return (
@@ -119,18 +114,16 @@ export function EmployeesTab({
                     }`}
                   >
                     <td className="px-6 py-4">
-                      <div className="relative inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 ring-2 ring-white">
-                        {emp.avatarUrl ? (
-                          <img
-                            src={emp.avatarUrl}
-                            alt={emp.fullName}
-                            className="h-full w-full rounded-full object-cover"
-                          />
-                        ) : (
-                          initials
-                        )}
+                      <div className="relative inline-flex h-10 w-10 items-center justify-center rounded-full ring-2 ring-white">
+                        <EmployeeAvatar
+                          src={emp.avatarUrl}
+                          name={emp.fullName}
+                          sizeClass="h-10 w-10"
+                          roundedClass="rounded-full"
+                          textSizeClass="text-xs"
+                        />
                         <span
-                          className={`absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full ring-2 ring-white ${
+                          className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ${
                             emp.status === 'ONLINE'
                               ? 'bg-emerald-500'
                               : emp.status === 'ACTIVE'

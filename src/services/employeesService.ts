@@ -5,6 +5,13 @@ import type {
   EmployeeBalanceRecord,
   EmployeeWorkLog,
 } from '../types/employees';
+import { getOperatorOrders } from './operatorService';
+import {
+  getAllShiftLogs,
+  getElapsedSeconds,
+  loadShiftState,
+} from './shiftService';
+import { getTreasuryEntries } from './treasuryService';
 
 export const EMPLOYEES_STORAGE_KEY = 'delta_crm_employees_v1';
 export const EMPLOYEES_SYNC_EVENT = 'delta-employees-updated';
@@ -217,50 +224,90 @@ export function authenticateEmployee(
   );
 }
 
-const PERIOD_MULTIPLIER: Record<PeriodType, number> = {
-  daily: 1,
-  monthly: 22,
-  yearly: 245,
-};
+function matchesPeriodDate(dateStr: string, period: PeriodType): boolean {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  if (period === 'daily') return dateStr === `${y}-${m}-${d}`;
+  if (period === 'monthly') return dateStr.startsWith(`${y}-${m}`);
+  return dateStr.startsWith(`${y}`);
+}
+
+export interface EmployeeBalanceAdjustment {
+  balancePaid: number;
+  loanAdded: number;
+}
 
 /**
- * Tanlangan davr bo'yicha xodimlarning balans va moliyaviy ko'rsatkichlarini hisoblaydi.
+ * Tanlangan davr bo'yicha xodimlarning haqiqiy balans va moliyaviy ko'rsatkichlarini 0 dan hisoblaydi.
  */
 export function getEmployeeBalances(
   employees: Employee[],
   period: PeriodType,
-  paidAdjustments: Record<string, number> = {}
+  paidAdjustments: Record<string, EmployeeBalanceAdjustment | number> = {}
 ): EmployeeBalanceRecord[] {
-  const mult = PERIOD_MULTIPLIER[period];
+  const orders = getOperatorOrders();
+  const entries = getTreasuryEntries();
 
-  return employees.map((emp, idx) => {
-    const seed = (idx + 1) * 1.15;
-    const dailyProfit = Math.round((1_450_000 * seed) / 10000) * 10000;
-    const profitBrought = dailyProfit * mult;
-    const turnover = Math.round(profitBrought * 1.48);
+  return employees.map((emp) => {
+    const empApprovedPaidOrders = orders.filter(
+      (o) =>
+        o.operatorId === emp.id &&
+        o.approvalStatus === 'APPROVED' &&
+        o.paymentMethod !== 'Qarzga' &&
+        matchesPeriodDate(o.createdDate, period)
+    );
 
-    const effectiveMonthlyBase =
-      emp.salaryType === 'fixed'
-        ? emp.salaryValue
-        : Math.round((profitBrought * emp.salaryValue) / 100 / 10000) * 10000;
+    const profitBrought = empApprovedPaidOrders.reduce(
+      (sum, o) => sum + (Number(o.profitAmount) || 0),
+      0
+    );
+    const turnover = empApprovedPaidOrders.reduce(
+      (sum, o) => sum + (Number(o.totalAmount) || 0),
+      0
+    );
 
-    const baseReceived =
-      period === 'daily'
-        ? Math.round((emp.baseSalary / 26) * 0.65 / 10000) * 10000
-        : period === 'monthly'
-          ? Math.round(emp.baseSalary * 0.7 / 10000) * 10000
-          : Math.round(emp.baseSalary * 10.5 / 10000) * 10000;
-
-    const extraPaid = paidAdjustments[emp.id] ?? 0;
-    const moneyReceived = baseReceived + extraPaid;
-
-    const rawBalance =
+    const earnedShare =
       emp.salaryType === 'percent'
-        ? Math.round((profitBrought * emp.salaryValue) / 100) - extraPaid
-        : Math.round(effectiveMonthlyBase * 0.45 + profitBrought * 0.08) -
-          extraPaid;
-    const currentBalance = Math.max(0, rawBalance);
-    const loanAmount = idx % 3 === 1 ? 1_200_000 : idx === 4 ? 850_000 : 0;
+        ? empApprovedPaidOrders.reduce(
+            (sum, o) => sum + (Number(o.operatorShareAmount) || 0),
+            0
+          )
+        : 0;
+
+    const empEntries = entries.filter(
+      (e) =>
+        e.selectedEmployeeId === emp.id && matchesPeriodDate(e.date, period)
+    );
+
+    const salaryAndAdvancePaid = empEntries
+      .filter(
+        (e) =>
+          e.operationType === 'Oylik Berish (Salary)' ||
+          e.operationType === 'Avans (Commission)'
+      )
+      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+    const loanFromEntries = empEntries
+      .filter((e) => e.operationType === 'Qarz Berish (Loan)')
+      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+    const rawAdj = paidAdjustments[emp.id];
+    const adj: EmployeeBalanceAdjustment =
+      typeof rawAdj === 'number'
+        ? { balancePaid: rawAdj, loanAdded: 0 }
+        : rawAdj && typeof rawAdj === 'object'
+          ? {
+              balancePaid: Number(rawAdj.balancePaid) || 0,
+              loanAdded: Number(rawAdj.loanAdded) || 0,
+            }
+          : { balancePaid: 0, loanAdded: 0 };
+
+    const moneyReceived = salaryAndAdvancePaid + adj.balancePaid + adj.loanAdded;
+    const loanAmount = loanFromEntries + adj.loanAdded;
+    const currentBalance = earnedShare - (salaryAndAdvancePaid + adj.balancePaid);
+    const bonusXp = empApprovedPaidOrders.length * 10;
 
     return {
       employeeId: emp.id,
@@ -276,86 +323,125 @@ export function getEmployeeBalances(
       currentBalance,
       loanAmount,
       baseSalary: emp.baseSalary,
-      bonusXp: emp.bonusXp,
+      bonusXp,
     };
   });
 }
 
 const UZ_WEEKDAYS_SHORT = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan'];
 
-function formatShortDateWithDay(offsetDays: number): string {
+function getOffsetDateInfo(offsetDays: number): {
+  dateKey: string;
+  label: string;
+} {
   const date = new Date();
   date.setDate(date.getDate() - offsetDays);
   const dd = String(date.getDate()).padStart(2, '0');
   const mm = String(date.getMonth() + 1).padStart(2, '0');
   const yyyy = date.getFullYear();
   const dayName = UZ_WEEKDAYS_SHORT[date.getDay()];
-  return `${dd}.${mm}.${yyyy} ${dayName}`;
+  return {
+    dateKey: `${yyyy}-${mm}-${dd}`,
+    label: `${dd}.${mm}.${yyyy} ${dayName}`,
+  };
+}
+
+function formatHoursMinutes(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  return `${hours}s ${mins}m`;
+}
+
+function formatBreakShort(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  if (safe === 0) return '0s';
+  const hours = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  if (hours > 0) return `${hours}s ${mins}m`;
+  if (mins > 0) return `${mins}m`;
+  return `${safe} son`;
+}
+
+function formatTimeHHMM(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 /**
- * Xodimlarning kunlik ish vaqti va oy davomidagi umumiy faoliyatini qaytaradi.
- * Keyinchalik real attendance/session API ga ulash uchun tayyor struktura.
+ * Xodimlarning haqiqiy smena yozuvlari va jonli taymer asosidagi ish faoliyatini qaytaradi.
  */
 export function getEmployeeWorkLogs(employees: Employee[]): EmployeeWorkLog[] {
-  const todayLabel = formatShortDateWithDay(0);
-  const yesterdayLabel = formatShortDateWithDay(1);
-  const twoDaysAgoLabel = formatShortDateWithDay(2);
+  const nowMs = Date.now();
+  const now = new Date(nowMs);
+  const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const days = [
+    getOffsetDateInfo(0),
+    getOffsetDateInfo(1),
+    getOffsetDateInfo(2),
+  ];
+  const allLogs = getAllShiftLogs();
 
-  return employees.map((emp, idx) => {
-    const isOnlineOrActive = emp.status === 'ONLINE' || emp.status === 'ACTIVE';
-    const isBlocked = emp.status === 'BLOCKED';
+  return employees.map((emp) => {
+    const empLogs = allLogs.filter((l) => l.employeeId === emp.id);
+    const liveShift = loadShiftState(emp.id);
+    const hasActiveShift = liveShift.status !== 'idle';
+    const liveElapsed = hasActiveShift ? getElapsedSeconds(liveShift, nowMs) : 0;
 
-    const sessions: DailyWorkSession[] = isBlocked
-      ? [
-          {
-            dateLabel: todayLabel,
-            timeRange: 'Ishlamagan',
-            workedLabel: '0s 0m',
-            breakLabel: '0s',
-            isWorked: false,
-          },
-          {
-            dateLabel: yesterdayLabel,
-            timeRange: 'Ishlamagan',
-            workedLabel: '0s 0m',
-            breakLabel: '0s',
-            isWorked: false,
-          },
-          {
-            dateLabel: twoDaysAgoLabel,
-            timeRange: 'Ishlamagan',
-            workedLabel: '0s 0m',
-            breakLabel: '0s',
-            isWorked: false,
-          },
-        ]
-      : [
-          {
-            dateLabel: todayLabel,
-            timeRange: isOnlineOrActive ? `${emp.workStart} - Hozir` : 'Ishlamagan',
-            workedLabel: isOnlineOrActive ? `${4 + (idx % 3)}s ${(15 + idx * 7) % 60}m` : '0s 0m',
-            breakLabel: isOnlineOrActive ? `${20 + (idx % 3) * 10}m` : '0s',
-            isWorked: isOnlineOrActive,
-          },
-          {
-            dateLabel: yesterdayLabel,
-            timeRange: idx % 4 === 3 ? 'Ishlamagan' : `${emp.workStart} - ${emp.workEnd}`,
-            workedLabel: idx % 4 === 3 ? '0s 0m' : `${8 + (idx % 2)}s ${(10 + idx * 5) % 60}m`,
-            breakLabel: idx % 4 === 3 ? '0s' : '1s 0m',
-            isWorked: idx % 4 !== 3,
-          },
-          {
-            dateLabel: twoDaysAgoLabel,
-            timeRange: `${emp.workStart} - ${emp.workEnd}`,
-            workedLabel: `${8 + ((idx + 1) % 2)}s ${(5 + idx * 9) % 60}m`,
-            breakLabel: `${45 + (idx % 2) * 15}m`,
-            isWorked: true,
-          },
-        ];
+    const sessions: DailyWorkSession[] = days.map((dayInfo, dayIdx) => {
+      const dayLogs = empLogs.filter((l) => l.date === dayInfo.dateKey);
+      const isToday = dayIdx === 0;
 
-    const monthlyHours = isBlocked ? 0 : 148 + idx * 14;
-    const monthlyMins = isBlocked ? 0 : (idx * 17) % 60;
+      if (dayLogs.length === 0 && !(isToday && hasActiveShift)) {
+        return {
+          dateLabel: dayInfo.label,
+          timeRange: 'Ishlamagan',
+          workedLabel: '0s 0m',
+          breakLabel: '0s',
+          isWorked: false,
+        };
+      }
+
+      const activeLog = dayLogs.find((l) => l.endedAtMs === null);
+      const closedSeconds = dayLogs
+        .filter((l) => l.endedAtMs !== null)
+        .reduce((sum, l) => sum + l.workedSeconds, 0);
+      const totalWorkedSec =
+        closedSeconds + (isToday && hasActiveShift ? liveElapsed : 0);
+      const totalBreakSec = dayLogs.reduce((sum, l) => sum + l.breakSeconds, 0);
+
+      let timeRange = 'Ishlamagan';
+      if (dayLogs.length > 0) {
+        const earliestStart = Math.min(...dayLogs.map((l) => l.startedAtMs));
+        if (activeLog || (isToday && hasActiveShift)) {
+          timeRange = `${formatTimeHHMM(earliestStart)} - Hozir`;
+        } else {
+          const latestEnd = Math.max(
+            ...dayLogs.map((l) => l.endedAtMs ?? l.startedAtMs)
+          );
+          timeRange = `${formatTimeHHMM(earliestStart)} - ${formatTimeHHMM(latestEnd)}`;
+        }
+      } else if (isToday && hasActiveShift) {
+        const approxStart = liveShift.lastResumedAt ?? nowMs;
+        timeRange = `${formatTimeHHMM(approxStart)} - Hozir`;
+      }
+
+      return {
+        dateLabel: dayInfo.label,
+        timeRange,
+        workedLabel: formatHoursMinutes(totalWorkedSec),
+        breakLabel: formatBreakShort(totalBreakSec),
+        isWorked: true,
+      };
+    });
+
+    const monthlyClosedSec = empLogs
+      .filter(
+        (l) => l.date.startsWith(currentMonthPrefix) && l.endedAtMs !== null
+      )
+      .reduce((sum, l) => sum + l.workedSeconds, 0);
+    const monthlyTotalSec =
+      monthlyClosedSec + (hasActiveShift ? liveElapsed : 0);
 
     return {
       employeeId: emp.id,
@@ -363,7 +449,7 @@ export function getEmployeeWorkLogs(employees: Employee[]): EmployeeWorkLog[] {
       employeeCode: emp.code,
       role: emp.role,
       avatarUrl: emp.avatarUrl,
-      monthlyTotalLabel: `${monthlyHours}s ${monthlyMins}m`,
+      monthlyTotalLabel: formatHoursMinutes(monthlyTotalSec),
       sessions,
     };
   });

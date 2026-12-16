@@ -9,7 +9,17 @@ import {
   getEmployeeBalances,
   getEmployeeWorkLogs,
   INITIAL_EMPLOYEES,
+  type EmployeeBalanceAdjustment,
 } from '../../services/employeesService';
+import { OPERATOR_ORDERS_SYNC_EVENT } from '../../services/operatorService';
+import {
+  SHIFT_LOGS_STORAGE_KEY,
+  SHIFT_SYNC_EVENT,
+} from '../../services/shiftService';
+import {
+  TREASURY_STORAGE_KEY,
+  TREASURY_SYNC_EVENT,
+} from '../../services/treasuryService';
 import { ActivityTab } from './ActivityTab';
 import { BadgeTab } from './BadgeTab';
 import { BalanceTab } from './BalanceTab';
@@ -71,12 +81,28 @@ function loadStoredEmployees(): Employee[] {
   }
 }
 
-function loadStoredPaidAdjustments(): Record<string, number> {
+function loadStoredPaidAdjustments(): Record<
+  string,
+  EmployeeBalanceAdjustment
+> {
   try {
     const raw = localStorage.getItem(PAID_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    const result: Record<string, EmployeeBalanceAdjustment> = {};
+    for (const [key, val] of Object.entries(parsed)) {
+      if (typeof val === 'number') {
+        result[key] = { balancePaid: val, loanAdded: 0 };
+      } else if (val && typeof val === 'object') {
+        const obj = val as Partial<EmployeeBalanceAdjustment>;
+        result[key] = {
+          balancePaid: Number(obj.balancePaid) || 0,
+          loanAdded: Number(obj.loanAdded) || 0,
+        };
+      }
+    }
+    return result;
   } catch {
     return {};
   }
@@ -90,10 +116,35 @@ export function EmployeesPanel({ onWatchEmployee }: EmployeesPanelProps) {
   const [activeTab, setActiveTab] = useState<EmployeePanelTab>('employees');
   const [employees, setEmployees] = useState<Employee[]>(loadStoredEmployees);
   const [period, setPeriod] = useState<PeriodType>('daily');
-  const [paidAdjustments, setPaidAdjustments] = useState<Record<string, number>>(
-    loadStoredPaidAdjustments
-  );
+  const [paidAdjustments, setPaidAdjustments] = useState<
+    Record<string, EmployeeBalanceAdjustment>
+  >(loadStoredPaidAdjustments);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [syncVersion, setSyncVersion] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setSyncVersion((v) => v + 1);
+    const handleStorage = (e: StorageEvent) => {
+      if (
+        e.key === SHIFT_LOGS_STORAGE_KEY ||
+        e.key === TREASURY_STORAGE_KEY ||
+        e.key === 'delta_crm_operator_orders_v1' ||
+        e.key === null
+      ) {
+        bump();
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(SHIFT_SYNC_EVENT, bump);
+    window.addEventListener(OPERATOR_ORDERS_SYNC_EVENT, bump);
+    window.addEventListener(TREASURY_SYNC_EVENT, bump);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(SHIFT_SYNC_EVENT, bump);
+      window.removeEventListener(OPERATOR_ORDERS_SYNC_EVENT, bump);
+      window.removeEventListener(TREASURY_SYNC_EVENT, bump);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -123,15 +174,15 @@ export function EmployeesPanel({ onWatchEmployee }: EmployeesPanelProps) {
     [employees]
   );
 
-  const balanceRecords = useMemo(
-    () => getEmployeeBalances(employees, period, paidAdjustments),
-    [employees, period, paidAdjustments]
-  );
+  const balanceRecords = useMemo(() => {
+    void syncVersion;
+    return getEmployeeBalances(employees, period, paidAdjustments);
+  }, [employees, period, paidAdjustments, syncVersion]);
 
-  const workLogs = useMemo(
-    () => getEmployeeWorkLogs(employees),
-    [employees]
-  );
+  const workLogs = useMemo(() => {
+    void syncVersion;
+    return getEmployeeWorkLogs(employees);
+  }, [employees, syncVersion]);
 
   const handleAddEmployee = (data: EmployeeFormPayload) => {
     const newEmp: Employee = {
@@ -213,11 +264,27 @@ export function EmployeesPanel({ onWatchEmployee }: EmployeesPanelProps) {
     );
   };
 
-  const handlePayEmployee = (employeeId: string, amount: number) => {
-    setPaidAdjustments((prev) => ({
-      ...prev,
-      [employeeId]: (prev[employeeId] ?? 0) + amount,
-    }));
+  const handlePayEmployee = (
+    employeeId: string,
+    amount: number,
+    mode: 'balance' | 'loan'
+  ) => {
+    setPaidAdjustments((prev) => {
+      const current = prev[employeeId] ?? { balancePaid: 0, loanAdded: 0 };
+      return {
+        ...prev,
+        [employeeId]:
+          mode === 'loan'
+            ? {
+                balancePaid: current.balancePaid,
+                loanAdded: current.loanAdded + amount,
+              }
+            : {
+                balancePaid: current.balancePaid + amount,
+                loanAdded: current.loanAdded,
+              },
+      };
+    });
   };
 
   return (

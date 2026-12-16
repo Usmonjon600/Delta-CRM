@@ -1,5 +1,18 @@
 export type ShiftStatus = 'idle' | 'running' | 'paused';
 
+export const SHIFT_LOGS_STORAGE_KEY = 'delta_crm_shift_logs_v1';
+export const SHIFT_SYNC_EVENT = 'delta-shift-updated';
+
+export interface ShiftSessionRecord {
+  id: string;
+  employeeId: string;
+  date: string; // YYYY-MM-DD
+  startedAtMs: number;
+  endedAtMs: number | null;
+  workedSeconds: number;
+  breakSeconds: number;
+}
+
 export interface OperatorShiftState {
   status: ShiftStatus;
   accumulatedSeconds: number;
@@ -69,6 +82,84 @@ export function saveShiftState(
   } catch {
     // ignore storage errors
   }
+}
+
+function toLocalDateKey(ms: number): string {
+  const d = new Date(ms);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function getAllShiftLogs(): ShiftSessionRecord[] {
+  try {
+    const raw = localStorage.getItem(SHIFT_LOGS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistShiftLogs(logs: ShiftSessionRecord[]): void {
+  try {
+    localStorage.setItem(SHIFT_LOGS_STORAGE_KEY, JSON.stringify(logs));
+    window.dispatchEvent(new Event(SHIFT_SYNC_EVENT));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function recordShiftStart(employeeId: string, nowMs: number = Date.now()): void {
+  const logs = getAllShiftLogs();
+  const newRec: ShiftSessionRecord = {
+    id: `sh-${nowMs}`,
+    employeeId,
+    date: toLocalDateKey(nowMs),
+    startedAtMs: nowMs,
+    endedAtMs: null,
+    workedSeconds: 0,
+    breakSeconds: 0,
+  };
+  persistShiftLogs([newRec, ...logs]);
+}
+
+export function recordShiftBreak(employeeId: string, addedBreakSeconds: number): void {
+  const safeBreak = Math.max(0, Math.round(addedBreakSeconds));
+  if (safeBreak <= 0) return;
+  const logs = getAllShiftLogs();
+  let updated = false;
+  const next = logs.map((rec) => {
+    if (!updated && rec.employeeId === employeeId && rec.endedAtMs === null) {
+      updated = true;
+      return { ...rec, breakSeconds: rec.breakSeconds + safeBreak };
+    }
+    return rec;
+  });
+  if (updated) persistShiftLogs(next);
+}
+
+export function recordShiftEnd(
+  employeeId: string,
+  workedSeconds: number,
+  nowMs: number = Date.now()
+): void {
+  const logs = getAllShiftLogs();
+  let updated = false;
+  const next = logs.map((rec) => {
+    if (!updated && rec.employeeId === employeeId && rec.endedAtMs === null) {
+      updated = true;
+      return {
+        ...rec,
+        endedAtMs: nowMs,
+        workedSeconds: Math.max(0, Math.round(workedSeconds)),
+      };
+    }
+    return rec;
+  });
+  if (updated) persistShiftLogs(next);
 }
 
 export function getElapsedSeconds(
