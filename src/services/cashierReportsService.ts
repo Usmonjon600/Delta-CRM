@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import type { OperatorOrder } from './operatorService';
 import {
   formatSpaceNumber,
+  isApprovedTreasuryEntry,
   type TreasuryEntry,
 } from './treasuryService';
 import type { Employee } from '../types/employees';
@@ -163,7 +164,9 @@ export function buildJournalItems(
       };
     });
 
-  const entryItems: JournalTransactionItem[] = entries.map((e) => {
+  const entryItems: JournalTransactionItem[] = entries
+    .filter(isApprovedTreasuryEntry)
+    .map((e) => {
     const targetEmp = e.selectedEmployeeId
       ? empById.get(e.selectedEmployeeId)
       : e.cashierName
@@ -270,8 +273,10 @@ export function buildEmployeeReports(
       o.approvalStatus !== 'PENDING' &&
       matchesDateRange(o.createdDate, filters.dateFrom, filters.dateTo)
   );
-  const dateFilteredEntries = entries.filter((e) =>
-    matchesDateRange(e.date, filters.dateFrom, filters.dateTo)
+  const dateFilteredEntries = entries.filter(
+    (e) =>
+      isApprovedTreasuryEntry(e) &&
+      matchesDateRange(e.date, filters.dateFrom, filters.dateTo)
   );
 
   const visibleEmployees = employees.filter((emp) => {
@@ -515,6 +520,43 @@ export function downloadEmployeeReportPdf(row: EmployeeReportRow): void {
   doc.text('SOF NATIJA:', margin, y);
   doc.setTextColor(21, 128, 61);
   doc.text(`${formatSpaceNumber(row.netResult)} UZS`, margin + 30, y);
+
+  if (row.relatedOrders.length > 0) {
+    y += 10;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(24, 24, 27);
+    doc.text(
+      `BUYURTMALAR / XIZMATLAR (${row.relatedOrders.length})`,
+      margin,
+      y
+    );
+    y += 5;
+
+    row.relatedOrders.forEach((ord) => {
+      const servicesText = ord.services
+        .map((s) =>
+          s.mixedDetails?.trim()
+            ? `${s.category} - ${s.mixedDetails.trim()}`
+            : s.category
+        )
+        .join(', ');
+      const lineText = cleanPdf(
+        `#${ord.orderCode} | ${ord.clientName} - ${servicesText} | ${formatSpaceNumber(ord.totalAmount)} UZS`
+      );
+      const wrapped = doc.splitTextToSize(lineText, contentWidth);
+      const blockH = wrapped.length * 4.5 + 2;
+      if (y + blockH > doc.internal.pageSize.getHeight() - 15) {
+        doc.addPage();
+        y = 20;
+      }
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(39, 39, 42);
+      doc.text(wrapped, margin, y);
+      y += blockH;
+    });
+  }
 
   doc.save(
     `xodim-hisobot-${cleanPdf(row.employee.code || row.employee.id)}.pdf`

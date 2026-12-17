@@ -11,7 +11,10 @@ import {
   getElapsedSeconds,
   loadShiftState,
 } from './shiftService';
-import { getTreasuryEntries } from './treasuryService';
+import {
+  getTreasuryEntries,
+  isApprovedTreasuryEntry,
+} from './treasuryService';
 
 export const EMPLOYEES_STORAGE_KEY = 'delta_crm_employees_v1';
 export const EMPLOYEES_SYNC_EVENT = 'delta-employees-updated';
@@ -248,7 +251,7 @@ export function getEmployeeBalances(
   paidAdjustments: Record<string, EmployeeBalanceAdjustment | number> = {}
 ): EmployeeBalanceRecord[] {
   const orders = getOperatorOrders();
-  const entries = getTreasuryEntries();
+  const entries = getTreasuryEntries().filter(isApprovedTreasuryEntry);
 
   return employees.map((emp) => {
     const empApprovedPaidOrders = orders.filter(
@@ -330,37 +333,44 @@ export function getEmployeeBalances(
 
 const UZ_WEEKDAYS_SHORT = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan'];
 
-function getOffsetDateInfo(offsetDays: number): {
+function getCurrentMonthDaysDesc(now: Date): {
   dateKey: string;
   label: string;
-} {
-  const date = new Date();
-  date.setDate(date.getDate() - offsetDays);
-  const dd = String(date.getDate()).padStart(2, '0');
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const yyyy = date.getFullYear();
-  const dayName = UZ_WEEKDAYS_SHORT[date.getDay()];
-  return {
-    dateKey: `${yyyy}-${mm}-${dd}`,
-    label: `${dd}.${mm}.${yyyy} ${dayName}`,
-  };
+}[] {
+  const yyyy = now.getFullYear();
+  const monthIdx = now.getMonth();
+  const mm = String(monthIdx + 1).padStart(2, '0');
+  const todayDate = now.getDate();
+
+  const days: { dateKey: string; label: string }[] = [];
+  for (let dayNum = todayDate; dayNum >= 1; dayNum--) {
+    const d = new Date(yyyy, monthIdx, dayNum);
+    const dd = String(dayNum).padStart(2, '0');
+    const dayName = UZ_WEEKDAYS_SHORT[d.getDay()];
+    days.push({
+      dateKey: `${yyyy}-${mm}-${dd}`,
+      label: `${dd}.${mm}.${yyyy} ${dayName}`,
+    });
+  }
+  return days;
 }
 
 function formatHoursMinutes(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
-  const hours = Math.floor(safe / 3600);
-  const mins = Math.floor((safe % 3600) / 60);
+  if (safe === 0) return '0s 0m';
+  const totalMins = Math.max(1, Math.round(safe / 60));
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
   return `${hours}s ${mins}m`;
 }
 
 function formatBreakShort(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
-  if (safe === 0) return '0s';
-  const hours = Math.floor(safe / 3600);
-  const mins = Math.floor((safe % 3600) / 60);
-  if (hours > 0) return `${hours}s ${mins}m`;
-  if (mins > 0) return `${mins}m`;
-  return `${safe} son`;
+  if (safe === 0) return '0s 0m';
+  const totalMins = Math.max(1, Math.round(safe / 60));
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  return `${hours}s ${mins}m`;
 }
 
 function formatTimeHHMM(ms: number): string {
@@ -369,88 +379,101 @@ function formatTimeHHMM(ms: number): string {
 }
 
 /**
- * Xodimlarning haqiqiy smena yozuvlari va jonli taymer asosidagi ish faoliyatini qaytaradi.
+ * Xodimlarning (faqat Operator va Kassir) haqiqiy smena yozuvlari va jonli taymer asosidagi ish faoliyatini qaytaradi.
  */
 export function getEmployeeWorkLogs(employees: Employee[]): EmployeeWorkLog[] {
   const nowMs = Date.now();
   const now = new Date(nowMs);
   const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const days = [
-    getOffsetDateInfo(0),
-    getOffsetDateInfo(1),
-    getOffsetDateInfo(2),
-  ];
+  const days = getCurrentMonthDaysDesc(now);
   const allLogs = getAllShiftLogs();
 
-  return employees.map((emp) => {
-    const empLogs = allLogs.filter((l) => l.employeeId === emp.id);
-    const liveShift = loadShiftState(emp.id);
-    const hasActiveShift = liveShift.status !== 'idle';
-    const liveElapsed = hasActiveShift ? getElapsedSeconds(liveShift, nowMs) : 0;
+  return employees
+    .filter((emp) => emp.role.toUpperCase() !== 'ADMIN')
+    .map((emp) => {
+      const empLogs = allLogs.filter((l) => l.employeeId === emp.id);
+      const liveShift = loadShiftState(emp.id);
+      const hasActiveShift = liveShift.status !== 'idle';
+      const liveElapsed = hasActiveShift
+        ? getElapsedSeconds(liveShift, nowMs)
+        : 0;
 
-    const sessions: DailyWorkSession[] = days.map((dayInfo, dayIdx) => {
-      const dayLogs = empLogs.filter((l) => l.date === dayInfo.dateKey);
-      const isToday = dayIdx === 0;
+      const sessions: DailyWorkSession[] = days.map((dayInfo, dayIdx) => {
+        const dayLogs = empLogs.filter((l) => l.date === dayInfo.dateKey);
+        const isToday = dayIdx === 0;
 
-      if (dayLogs.length === 0 && !(isToday && hasActiveShift)) {
+        if (dayLogs.length === 0 && !(isToday && hasActiveShift)) {
+          return {
+            dateLabel: dayInfo.label,
+            timeRange: 'Ishlamagan',
+            workedLabel: '0s 0m',
+            breakLabel: '0s 0m',
+            isWorked: false,
+          };
+        }
+
+        const activeLog = dayLogs.find((l) => l.endedAtMs === null);
+        const closedSeconds = dayLogs
+          .filter((l) => l.endedAtMs !== null)
+          .reduce((sum, l) => sum + l.workedSeconds, 0);
+        const totalWorkedSec =
+          closedSeconds + (isToday && hasActiveShift ? liveElapsed : 0);
+        const ongoingBreakSec =
+          isToday &&
+          liveShift.status === 'paused' &&
+          liveShift.breakStartedAt
+            ? Math.max(0, Math.floor((nowMs - liveShift.breakStartedAt) / 1000))
+            : 0;
+        const totalBreakSec =
+          dayLogs.reduce((sum, l) => sum + l.breakSeconds, 0) + ongoingBreakSec;
+
+        let timeRange = 'Ishlamagan';
+        if (dayLogs.length > 0) {
+          const earliestStart = Math.min(...dayLogs.map((l) => l.startedAtMs));
+          if (activeLog || (isToday && hasActiveShift)) {
+            timeRange = `${formatTimeHHMM(earliestStart)} - Hozir`;
+          } else {
+            const latestEnd = Math.max(
+              ...dayLogs.map((l) => l.endedAtMs ?? l.startedAtMs)
+            );
+            timeRange = `${formatTimeHHMM(earliestStart)} - ${formatTimeHHMM(latestEnd)}`;
+          }
+        } else if (isToday && hasActiveShift) {
+          const approxStart = liveShift.lastResumedAt ?? nowMs;
+          timeRange = `${formatTimeHHMM(approxStart)} - Hozir`;
+        }
+
         return {
           dateLabel: dayInfo.label,
-          timeRange: 'Ishlamagan',
-          workedLabel: '0s 0m',
-          breakLabel: '0s',
-          isWorked: false,
+          timeRange,
+          workedLabel: formatHoursMinutes(totalWorkedSec),
+          breakLabel: formatBreakShort(totalBreakSec),
+          isWorked: true,
         };
-      }
+      });
 
-      const activeLog = dayLogs.find((l) => l.endedAtMs === null);
-      const closedSeconds = dayLogs
-        .filter((l) => l.endedAtMs !== null)
+      const monthlyClosedSec = empLogs
+        .filter(
+          (l) => l.date.startsWith(currentMonthPrefix) && l.endedAtMs !== null
+        )
         .reduce((sum, l) => sum + l.workedSeconds, 0);
-      const totalWorkedSec =
-        closedSeconds + (isToday && hasActiveShift ? liveElapsed : 0);
-      const totalBreakSec = dayLogs.reduce((sum, l) => sum + l.breakSeconds, 0);
-
-      let timeRange = 'Ishlamagan';
-      if (dayLogs.length > 0) {
-        const earliestStart = Math.min(...dayLogs.map((l) => l.startedAtMs));
-        if (activeLog || (isToday && hasActiveShift)) {
-          timeRange = `${formatTimeHHMM(earliestStart)} - Hozir`;
-        } else {
-          const latestEnd = Math.max(
-            ...dayLogs.map((l) => l.endedAtMs ?? l.startedAtMs)
-          );
-          timeRange = `${formatTimeHHMM(earliestStart)} - ${formatTimeHHMM(latestEnd)}`;
-        }
-      } else if (isToday && hasActiveShift) {
-        const approxStart = liveShift.lastResumedAt ?? nowMs;
-        timeRange = `${formatTimeHHMM(approxStart)} - Hozir`;
-      }
+      const activeLogThisMonth = empLogs.some(
+        (l) => l.date.startsWith(currentMonthPrefix) && l.endedAtMs === null
+      );
+      const monthlyTotalSec =
+        monthlyClosedSec +
+        (hasActiveShift && (activeLogThisMonth || empLogs.length === 0)
+          ? liveElapsed
+          : 0);
 
       return {
-        dateLabel: dayInfo.label,
-        timeRange,
-        workedLabel: formatHoursMinutes(totalWorkedSec),
-        breakLabel: formatBreakShort(totalBreakSec),
-        isWorked: true,
+        employeeId: emp.id,
+        employeeName: emp.fullName,
+        employeeCode: emp.code,
+        role: emp.role,
+        avatarUrl: emp.avatarUrl,
+        monthlyTotalLabel: formatHoursMinutes(monthlyTotalSec),
+        sessions,
       };
     });
-
-    const monthlyClosedSec = empLogs
-      .filter(
-        (l) => l.date.startsWith(currentMonthPrefix) && l.endedAtMs !== null
-      )
-      .reduce((sum, l) => sum + l.workedSeconds, 0);
-    const monthlyTotalSec =
-      monthlyClosedSec + (hasActiveShift ? liveElapsed : 0);
-
-    return {
-      employeeId: emp.id,
-      employeeName: emp.fullName,
-      employeeCode: emp.code,
-      role: emp.role,
-      avatarUrl: emp.avatarUrl,
-      monthlyTotalLabel: formatHoursMinutes(monthlyTotalSec),
-      sessions,
-    };
-  });
 }

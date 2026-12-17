@@ -6,6 +6,7 @@ import {
   getEntryTimestampMs,
   getOrderTimestampMs,
   getShiftCutoffMs,
+  isApprovedTreasuryEntry,
   isInCurrentShift,
   type TreasuryEntry,
   type TreasurySummary,
@@ -160,8 +161,10 @@ export function downloadDailyReportPdf(params: {
     });
 
   const entryRows: PdfRow[] = treasuryEntries
-    .filter((e) =>
-      isInCurrentShift(e.date, getEntryTimestampMs(e), todayKey, cutoffMs)
+    .filter(
+      (e) =>
+        isApprovedTreasuryEntry(e) &&
+        isInCurrentShift(e.date, getEntryTimestampMs(e), todayKey, cutoffMs)
     )
     .map((e) => {
       const kindLabel =

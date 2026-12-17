@@ -6,6 +6,7 @@ export interface ChatMessage {
   senderName: string;
   senderRole: EmployeeRole;
   text: string;
+  imageUrl?: string;
   time: string;
   edited?: boolean;
   breakReason?: string;
@@ -59,6 +60,7 @@ export function appendMessage(
   sender: { id: string; fullName: string; role: EmployeeRole },
   text: string,
   meta?: {
+    imageUrl?: string;
     breakReason?: string;
     breakDuration?: string;
     breakMinutes?: number;

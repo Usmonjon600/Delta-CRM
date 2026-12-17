@@ -5,6 +5,7 @@ export const TREASURY_SYNC_EVENT = 'delta-treasury-updated';
 const TREASURY_ZERO_RESET_KEY = 'delta_crm_treasury_zero_reset_v1';
 export const TREASURY_SHIFT_CUTOFF_KEY = 'delta_crm_treasury_shift_cutoff_v1';
 export const TREASURY_SHIFT_ARCHIVE_KEY = 'delta_crm_treasury_shift_archive_v1';
+export const CASHIER_NOTIFICATIONS_KEY = 'delta_crm_cashier_notifications_v1';
 
 export const MANUAL_OPERATION_TYPES = [
   'KIRIM (Naqd/Kassa)',
@@ -21,6 +22,7 @@ export const MANUAL_OPERATION_TYPES = [
 export type ManualOperationType = (typeof MANUAL_OPERATION_TYPES)[number];
 
 export type TreasuryEntryType = 'income' | 'expense' | 'transfer';
+export type TreasuryApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export interface TreasuryEntry {
   id: string;
@@ -32,9 +34,26 @@ export interface TreasuryEntry {
   method: 'cash' | 'card';
   amount: number;
   description: string;
+  cashierId?: string;
+  cashierCode?: string;
   cashierName?: string;
   selectedEmployeeId?: string;
   selectedEmployeeName?: string;
+  approvalStatus?: TreasuryApprovalStatus;
+  rejectReason?: string;
+  reviewedAt?: string;
+}
+
+export interface CashierTreasuryNotification {
+  id: string;
+  entryId: string;
+  status: 'APPROVED' | 'REJECTED';
+  message: string;
+  amount: number;
+  description: string;
+  rejectReason?: string;
+  createdAt: string;
+  seen: boolean;
 }
 
 export interface ClosedShiftArchive {
@@ -99,11 +118,51 @@ export function getTreasuryEntries(): TreasuryEntry[] {
   }
 }
 
+export function isApprovedTreasuryEntry(entry: TreasuryEntry): boolean {
+  return (entry.approvalStatus ?? 'APPROVED') === 'APPROVED';
+}
+
+export function getCashierNotifications(): CashierTreasuryNotification[] {
+  try {
+    const raw = localStorage.getItem(CASHIER_NOTIFICATIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function markCashierNotificationsSeen(): CashierTreasuryNotification[] {
+  const current = getCashierNotifications();
+  const next = current.map((n) => ({ ...n, seen: true }));
+  try {
+    localStorage.setItem(CASHIER_NOTIFICATIONS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
+export function dismissCashierNotification(
+  id: string
+): CashierTreasuryNotification[] {
+  const next = getCashierNotifications().filter((n) => n.id !== id);
+  try {
+    localStorage.setItem(CASHIER_NOTIFICATIONS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
 export function addTreasuryEntry(payload: {
   operationType: ManualOperationType;
   method: 'cash' | 'card';
   amount: number;
   description: string;
+  cashierId?: string;
+  cashierCode?: string;
   cashierName: string;
   selectedEmployeeId?: string;
   selectedEmployeeName?: string;
@@ -127,9 +186,12 @@ export function addTreasuryEntry(payload: {
       (payload.selectedEmployeeName
         ? `${payload.operationType} — ${payload.selectedEmployeeName}`
         : payload.operationType),
+    cashierId: payload.cashierId,
+    cashierCode: payload.cashierCode,
     cashierName: payload.cashierName,
     selectedEmployeeId: payload.selectedEmployeeId || undefined,
     selectedEmployeeName: payload.selectedEmployeeName || undefined,
+    approvalStatus: 'PENDING',
   };
 
   const next = [newEntry, ...getTreasuryEntries()];
@@ -139,6 +201,73 @@ export function addTreasuryEntry(payload: {
   } catch {
     // ignore storage errors
   }
+  return next;
+}
+
+export function updateTreasuryEntryStatus(
+  entryId: string,
+  status: 'APPROVED' | 'REJECTED',
+  rejectReason?: string
+): TreasuryEntry[] {
+  const now = new Date();
+  const reviewedAt = now.toLocaleTimeString('uz-UZ', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const current = getTreasuryEntries();
+  const target = current.find((e) => e.id === entryId);
+
+  const next = current.map((e) =>
+    e.id === entryId
+      ? {
+          ...e,
+          approvalStatus: status,
+          rejectReason:
+            status === 'REJECTED' && rejectReason?.trim()
+              ? rejectReason.trim()
+              : undefined,
+          reviewedAt,
+        }
+      : e
+  );
+
+  try {
+    localStorage.setItem(TREASURY_STORAGE_KEY, JSON.stringify(next));
+    if (target) {
+      const kindLabel =
+        target.type === 'income'
+          ? 'kirim'
+          : target.type === 'transfer'
+            ? "o'tkazma"
+            : 'chiqim';
+      const notif: CashierTreasuryNotification = {
+        id: `notif-${Date.now()}`,
+        entryId,
+        status,
+        message:
+          status === 'APPROVED'
+            ? `Admin ${kindLabel} so‘rovingizni tasdiqladi`
+            : `So‘rovingiz admin tomonidan bekor qilindi (rad etildi)`,
+        amount: target.amount,
+        description: target.description,
+        rejectReason:
+          status === 'REJECTED' && rejectReason?.trim()
+            ? rejectReason.trim()
+            : undefined,
+        createdAt: reviewedAt,
+        seen: false,
+      };
+      const existingNotifs = getCashierNotifications();
+      localStorage.setItem(
+        CASHIER_NOTIFICATIONS_KEY,
+        JSON.stringify([notif, ...existingNotifs].slice(0, 30))
+      );
+    }
+    window.dispatchEvent(new Event(TREASURY_SYNC_EVENT));
+  } catch {
+    // ignore storage errors
+  }
+
   return next;
 }
 
@@ -214,8 +343,10 @@ export function getTreasurySummary(): TreasurySummary {
   const entries = getTreasuryEntries();
   const orders: OperatorOrder[] = getOperatorOrders();
 
-  const shiftEntries = entries.filter((e) =>
-    isInCurrentShift(e.date, getEntryTimestampMs(e), todayKey, cutoffMs)
+  const shiftEntries = entries.filter(
+    (e) =>
+      isApprovedTreasuryEntry(e) &&
+      isInCurrentShift(e.date, getEntryTimestampMs(e), todayKey, cutoffMs)
   );
 
   const entryIncome = shiftEntries

@@ -64,4 +64,9 @@ export interface EmployeeWorkLog {
   sessions: DailyWorkSession[];
 }
 
-export type EmployeePanelTab = 'employees' | 'balance' | 'badge' | 'activity';
+export type EmployeePanelTab =
+  | 'employees'
+  | 'balance'
+  | 'badge'
+  | 'requests'
+  | 'activity';

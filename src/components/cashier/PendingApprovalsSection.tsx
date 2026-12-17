@@ -139,6 +139,7 @@ export function PendingApprovalsSection({
             {treasuryEntries.slice(0, 10).map((entry) => {
               const isIncome = entry.type === 'income';
               const isTransfer = entry.type === 'transfer';
+              const approval = entry.approvalStatus ?? 'APPROVED';
               return (
                 <div
                   key={entry.id}
@@ -152,10 +153,11 @@ export function PendingApprovalsSection({
                       {entry.description} ·{' '}
                       {entry.method === 'card' ? 'Karta' : 'Naqd'} ·{' '}
                       {entry.time ?? entry.date}
+                      {entry.rejectReason ? ` · Sabab: ${entry.rejectReason}` : ''}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <p
                       className={`font-bold tabular-nums ${
                         isIncome
@@ -170,18 +172,26 @@ export function PendingApprovalsSection({
                     </p>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                        isIncome
-                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                          : isTransfer
-                            ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200'
-                            : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'
+                        approval === 'PENDING'
+                          ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
+                          : approval === 'REJECTED'
+                            ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'
+                            : isIncome
+                              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                              : isTransfer
+                                ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200'
+                                : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'
                       }`}
                     >
-                      {isIncome
-                        ? 'KIRIM'
-                        : isTransfer
-                          ? "O'TKAZMA"
-                          : 'CHIQIM'}
+                      {approval === 'PENDING'
+                        ? 'KUTILMOQDA'
+                        : approval === 'REJECTED'
+                          ? 'RAD ETILDI'
+                          : isIncome
+                            ? 'KIRIM'
+                            : isTransfer
+                              ? "O'TKAZMA"
+                              : 'CHIQIM'}
                     </span>
                   </div>
                 </div>

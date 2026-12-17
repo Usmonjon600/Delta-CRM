@@ -5,7 +5,11 @@ import type {
   TransactionItem,
 } from '../types/dashboard';
 import { getOperatorOrders, type OperatorOrder } from './operatorService';
-import { getTreasuryEntries, type TreasuryEntry } from './treasuryService';
+import {
+  getTreasuryEntries,
+  isApprovedTreasuryEntry,
+  type TreasuryEntry,
+} from './treasuryService';
 
 const UZ_MONTHS = [
   'Yanvar',
@@ -327,7 +331,7 @@ export function getDashboardStats(period: PeriodType, dateKey?: string): Dashboa
   const approvedOrders = getOperatorOrders().filter(
     (o) => o.approvalStatus === 'APPROVED'
   );
-  const entries = getTreasuryEntries();
+  const entries = getTreasuryEntries().filter(isApprovedTreasuryEntry);
 
   switch (period) {
     case 'daily':

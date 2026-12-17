@@ -17,6 +17,7 @@ import {
   SHIFT_SYNC_EVENT,
 } from '../../services/shiftService';
 import {
+  getTreasuryEntries,
   TREASURY_STORAGE_KEY,
   TREASURY_SYNC_EVENT,
 } from '../../services/treasuryService';
@@ -25,11 +26,13 @@ import { BadgeTab } from './BadgeTab';
 import { BalanceTab } from './BalanceTab';
 import type { EmployeeFormPayload } from './EmployeeModal';
 import { EmployeesTab } from './EmployeesTab';
+import { NotificationsRequestsTab } from './NotificationsRequestsTab';
 
 const TABS: { id: EmployeePanelTab; label: string }[] = [
   { id: 'employees', label: 'XODIMLAR' },
   { id: 'balance', label: 'BALANS' },
   { id: 'badge', label: 'BEDJIK' },
+  { id: 'requests', label: "BILDIRISHNOMALAR VA SO'ROVLAR" },
   { id: 'activity', label: 'ISH FAOLIYATI' },
 ];
 
@@ -184,6 +187,13 @@ export function EmployeesPanel({ onWatchEmployee }: EmployeesPanelProps) {
     return getEmployeeWorkLogs(employees);
   }, [employees, syncVersion]);
 
+  const pendingRequestsCount = useMemo(() => {
+    void syncVersion;
+    return getTreasuryEntries().filter(
+      (e) => (e.approvalStatus ?? 'APPROVED') === 'PENDING'
+    ).length;
+  }, [syncVersion]);
+
   const handleAddEmployee = (data: EmployeeFormPayload) => {
     const newEmp: Employee = {
       id: `emp-${Date.now()}`,
@@ -319,13 +329,18 @@ export function EmployeesPanel({ onWatchEmployee }: EmployeesPanelProps) {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`cursor-pointer border-b-2 px-1 pb-3.5 text-sm font-semibold tracking-wide transition-colors ${
+                className={`inline-flex cursor-pointer items-center gap-2 border-b-2 px-1 pb-3.5 text-sm font-semibold tracking-wide transition-colors ${
                   isActive
                     ? 'border-emerald-600 text-emerald-600'
                     : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
                 }`}
               >
-                {tab.label}
+                <span>{tab.label}</span>
+                {tab.id === 'requests' && pendingRequestsCount > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-extrabold text-white">
+                    {pendingRequestsCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -354,6 +369,10 @@ export function EmployeesPanel({ onWatchEmployee }: EmployeesPanelProps) {
       )}
 
       {activeTab === 'badge' && <BadgeTab employees={employees} />}
+
+      {activeTab === 'requests' && (
+        <NotificationsRequestsTab onStatusChanged={setToastMessage} />
+      )}
 
       {activeTab === 'activity' && <ActivityTab workLogs={workLogs} />}
     </div>

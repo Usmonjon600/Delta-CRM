@@ -155,6 +155,12 @@ export function getAuthSession(): AuthUser | null {
     if (!parsed || typeof parsed.id !== 'string' || typeof parsed.role !== 'string') {
       return null;
     }
+    const latest = getStoredEmployees().find(
+      (e) => e.id === parsed.id || (typeof parsed.code === 'string' && e.code === parsed.code)
+    );
+    if (latest) {
+      return toAuthUser(latest);
+    }
     return parsed as AuthUser;
   } catch {
     return null;

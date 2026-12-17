@@ -204,8 +204,16 @@ export function OperatorPanel({
   };
 
   const handleFinishShift = () => {
-    const finalElapsed = getElapsedSeconds(shift, Date.now());
-    recordShiftEnd(currentUser.id, finalElapsed);
+    const now = Date.now();
+    if (shift.status === 'paused' && shift.breakStartedAt) {
+      const ongoingBreak = Math.max(
+        0,
+        Math.floor((now - shift.breakStartedAt) / 1000)
+      );
+      recordShiftBreak(currentUser.id, ongoingBreak);
+    }
+    const finalElapsed = getElapsedSeconds(shift, now);
+    recordShiftEnd(currentUser.id, finalElapsed, now);
     setPauseModalOpen(false);
     setConfirmCloseOpen(false);
     setShift({

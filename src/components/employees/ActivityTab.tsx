@@ -57,8 +57,8 @@ export function ActivityTab({ workLogs = [] }: ActivityTabProps) {
               </div>
             </div>
 
-            {/* Daily Work Sessions */}
-            <div className="mt-4 space-y-2.5">
+            {/* Daily Work Sessions (scrollable across all days of the month, scrollbar hidden) */}
+            <div className="no-scrollbar mt-4 max-h-[360px] space-y-2.5 overflow-y-auto">
               {log.sessions.map((session) => (
                 <div
                   key={session.dateLabel}

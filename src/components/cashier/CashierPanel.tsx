@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BarChart3,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -15,6 +16,7 @@ import {
   Users,
   Vault,
   X,
+  XCircle,
 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { Language } from '../../i18n/translations';
@@ -38,12 +40,17 @@ import { downloadDailyReportPdf } from '../../services/dailyReportPdf';
 import { appendMessage } from '../../services/messagesService';
 import {
   addTreasuryEntry,
+  CASHIER_NOTIFICATIONS_KEY,
   closeTreasuryShift,
+  dismissCashierNotification,
+  formatSpaceNumber,
+  getCashierNotifications,
   getTreasuryEntries,
   getTreasurySummary,
   TREASURY_SHIFT_CUTOFF_KEY,
   TREASURY_STORAGE_KEY,
   TREASURY_SYNC_EVENT,
+  type CashierTreasuryNotification,
   type ManualOperationType,
   type TreasuryEntry,
   type TreasurySummary,
@@ -133,6 +140,10 @@ export function CashierPanel({
   const [orders, setOrders] = useState<OperatorOrder[]>(getOperatorOrders);
   const [treasuryEntries, setTreasuryEntries] =
     useState<TreasuryEntry[]>(getTreasuryEntries);
+  const [cashierNotifications, setCashierNotifications] = useState<
+    CashierTreasuryNotification[]
+  >(getCashierNotifications);
+  const [submitToast, setSubmitToast] = useState<string | null>(null);
 
   const [shift, setShift] = useState<OperatorShiftState>(() =>
     loadShiftState(currentUser.id)
@@ -199,16 +210,24 @@ export function CashierPanel({
   };
 
   useEffect(() => {
+    if (!submitToast) return;
+    const id = window.setTimeout(() => setSubmitToast(null), 4000);
+    return () => window.clearTimeout(id);
+  }, [submitToast]);
+
+  useEffect(() => {
     const syncAll = () => {
       setSummary(getTreasurySummary());
       setOrders(getOperatorOrders());
       setTreasuryEntries(getTreasuryEntries());
+      setCashierNotifications(getCashierNotifications());
     };
 
     const handleStorage = (e: StorageEvent) => {
       if (
         e.key === TREASURY_STORAGE_KEY ||
         e.key === TREASURY_SHIFT_CUTOFF_KEY ||
+        e.key === CASHIER_NOTIFICATIONS_KEY ||
         e.key === 'delta_crm_operator_orders_v1' ||
         e.key === null
       ) {
@@ -248,10 +267,13 @@ export function CashierPanel({
   }) => {
     const updated = addTreasuryEntry({
       ...payload,
+      cashierId: currentUser.id,
+      cashierCode: currentUser.code,
       cashierName: currentUser.fullName,
     });
     setTreasuryEntries(updated);
     setSummary(getTreasurySummary());
+    setSubmitToast("So'rov adminga tasdiqlash uchun yuborildi");
   };
 
   const navItems: {
@@ -499,6 +521,67 @@ export function CashierPanel({
               </div>
             ) : (
               <>
+                {submitToast && (
+                  <div
+                    role="status"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs font-bold text-amber-900"
+                  >
+                    <span>{submitToast}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSubmitToast(null)}
+                      className="cursor-pointer rounded-md p-1 text-amber-700 hover:bg-amber-100"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {cashierNotifications.slice(0, 3).map((notif) => {
+                  const isApproved = notif.status === 'APPROVED';
+                  return (
+                    <div
+                      key={notif.id}
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+                        isApproved
+                          ? 'border-emerald-200 bg-emerald-50/90 text-emerald-900'
+                          : 'border-rose-200 bg-rose-50/90 text-rose-900'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        {isApproved ? (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                        ) : (
+                          <XCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                        )}
+                        <div>
+                          <p className="font-bold">{notif.message}</p>
+                          <p className="mt-0.5 text-[11px] opacity-85">
+                            {formatSpaceNumber(notif.amount)} UZS ·{' '}
+                            {notif.description}
+                            {notif.rejectReason
+                              ? ` (Sabab: ${notif.rejectReason})`
+                              : ''}{' '}
+                            · {notif.createdAt}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCashierNotifications(
+                            dismissCashierNotification(notif.id)
+                          )
+                        }
+                        aria-label="Yopish"
+                        className="cursor-pointer rounded-md p-1 opacity-70 hover:opacity-100"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+
                 <CashierKpiCards summary={summary} />
 
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">

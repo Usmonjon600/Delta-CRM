@@ -16,7 +16,7 @@ export function EmployeeReportDetailModal({
 }: EmployeeReportDetailModalProps) {
   return (
     <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div className="flex max-h-[90vh] w-[95vw] max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="h-1.5 w-full bg-emerald-600" />
 
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
@@ -101,34 +101,48 @@ export function EmployeeReportDetailModal({
                 Tanlangan davrda buyurtmalar topilmadi.
               </p>
             ) : (
-              <div className="overflow-hidden rounded-xl border border-slate-200">
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-500 uppercase">
-                      <th className="px-3 py-2">Kod</th>
-                      <th className="px-3 py-2">Mijoz / Xizmat</th>
-                      <th className="px-3 py-2">Sana</th>
-                      <th className="px-3 py-2 text-right">Summa</th>
-                      <th className="px-3 py-2 text-right">Foyda</th>
+                      <th className="px-3.5 py-2.5 whitespace-nowrap">Kod</th>
+                      <th className="px-3.5 py-2.5">Mijoz / Xizmat</th>
+                      <th className="px-3.5 py-2.5 whitespace-nowrap">Sana</th>
+                      <th className="px-3.5 py-2.5 text-right whitespace-nowrap">Summa</th>
+                      <th className="px-3.5 py-2.5 text-right whitespace-nowrap">Foyda</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {row.relatedOrders.map((ord) => (
                       <tr key={ord.id}>
-                        <td className="px-3 py-2 font-mono font-bold text-slate-700">
+                        <td className="px-3.5 py-2.5 font-mono font-bold whitespace-nowrap text-slate-700">
                           #{ord.orderCode}
                         </td>
-                        <td className="px-3 py-2 text-slate-800">
-                          {ord.clientName} ·{' '}
-                          {ord.services.map((s) => s.category).join(', ')}
+                        <td className="px-3.5 py-2.5 text-slate-800">
+                          <span className="font-semibold">{ord.clientName}</span>
+                          {' · '}
+                          {ord.services.map((s, idx) => {
+                            const note = s.mixedDetails?.trim();
+                            return (
+                              <span key={s.id ?? idx}>
+                                {idx > 0 && ', '}
+                                <span>{s.category}</span>
+                                {note && (
+                                  <span className="ml-1.5 inline-flex rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
+                                    — {note}
+                                  </span>
+                                )}
+                              </span>
+                            );
+                          })}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-slate-500">
+                        <td className="px-3.5 py-2.5 whitespace-nowrap text-slate-500">
                           {ord.createdDate} {ord.createdAt}
                         </td>
-                        <td className="px-3 py-2 text-right font-bold whitespace-nowrap text-slate-900">
+                        <td className="px-3.5 py-2.5 text-right font-bold whitespace-nowrap text-slate-900">
                           {formatSpaceNumber(ord.totalAmount)} UZS
                         </td>
-                        <td className="px-3 py-2 text-right font-bold whitespace-nowrap text-emerald-600">
+                        <td className="px-3.5 py-2.5 text-right font-bold whitespace-nowrap text-emerald-600">
                           +{formatSpaceNumber(ord.profitAmount)} UZS
                         </td>
                       </tr>
@@ -149,7 +163,7 @@ export function EmployeeReportDetailModal({
                 Tanlangan davrda kassa amallari topilmadi.
               </p>
             ) : (
-              <div className="overflow-hidden rounded-xl border border-slate-200">
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-500 uppercase">

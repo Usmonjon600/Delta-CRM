@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, MessageSquare, Pencil, Send, Trash2, X } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  ImagePlus,
+  MessageSquare,
+  Pencil,
+  Send,
+  X,
+} from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import type { AuthUser } from '../services/authService';
 import {
   appendMessage,
-  deleteMessage,
   getMessages,
   MESSAGES_STORAGE_KEY,
   MESSAGES_SYNC_EVENT,
@@ -16,13 +23,83 @@ interface MessagesCenterProps {
   currentUser: AuthUser;
 }
 
+function readImageAsDataUrl(file: File, onReady: (dataUrl: string) => void): void {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const raw = reader.result;
+    if (typeof raw !== 'string') return;
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1024;
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (!w || !h || (w <= maxDim && h <= maxDim)) {
+        onReady(raw);
+        return;
+      }
+      const scale = Math.min(maxDim / w, maxDim / h);
+      const targetW = Math.max(1, Math.round(w * scale));
+      const targetH = Math.max(1, Math.round(h * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        onReady(raw);
+        return;
+      }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+      const mime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      onReady(canvas.toDataURL(mime, 0.88));
+    };
+    img.onerror = () => onReady(raw);
+    img.src = raw;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function copyImageToClipboard(dataUrl: string): Promise<boolean> {
+  try {
+    if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+      return false;
+    }
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Image load failed'));
+      img.src = dataUrl;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || img.width;
+    canvas.height = img.naturalHeight || img.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    ctx.drawImage(img, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/png')
+    );
+    if (!blob) return false;
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function MessagesCenter({ currentUser }: MessagesCenterProps) {
   const { t } = useLanguage();
   const [messages, setMessages] = useState<ChatMessage[]>(getMessages);
   const [draft, setDraft] = useState('');
+  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyToast, setCopyToast] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const syncMessages = () => {
@@ -47,12 +124,89 @@ export function MessagesCenter({ currentUser }: MessagesCenterProps) {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
 
+  useEffect(() => {
+    if (!lightboxImage) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxImage(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxImage]);
+
+  useEffect(() => {
+    if (!copyToast) return;
+    const timer = window.setTimeout(() => {
+      setCopyToast(false);
+      setCopiedId(null);
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [copyToast]);
+
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!draft.trim()) return;
-    const next = appendMessage(currentUser, draft);
+    if (!draft.trim() && !pendingImage) return;
+    const next = appendMessage(
+      currentUser,
+      draft,
+      pendingImage ? { imageUrl: pendingImage } : undefined
+    );
     setMessages(next);
     setDraft('');
+    setPendingImage(null);
+  };
+
+  const handleFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && file.type.startsWith('image/')) {
+      readImageAsDataUrl(file, setPendingImage);
+    }
+    e.target.value = '';
+  };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.type.startsWith('image/')) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (file) {
+          readImageAsDataUrl(file, setPendingImage);
+        }
+        return;
+      }
+    }
+  };
+
+  const handleCopyMessage = async (msg: ChatMessage) => {
+    let copied = false;
+    if (msg.imageUrl) {
+      copied = await copyImageToClipboard(msg.imageUrl);
+    }
+    if (!copied && msg.text) {
+      try {
+        await navigator.clipboard.writeText(msg.text);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    } else if (!copied && msg.imageUrl) {
+      try {
+        await navigator.clipboard.writeText(msg.imageUrl);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) {
+      setCopiedId(msg.id);
+      setCopyToast(true);
+    }
   };
 
   const handleStartEdit = (msg: ChatMessage) => {
@@ -73,16 +227,21 @@ export function MessagesCenter({ currentUser }: MessagesCenterProps) {
     setEditingText('');
   };
 
-  const handleDelete = (messageId: string) => {
-    const next = deleteMessage(messageId, currentUser);
-    setMessages(next);
-    if (editingId === messageId) {
-      handleCancelEdit();
-    }
-  };
-
   return (
-    <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+    <div
+      onPaste={handlePaste}
+      className="relative mx-auto max-w-4xl overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
+    >
+      {copyToast && (
+        <div
+          role="status"
+          className="fixed right-5 bottom-5 z-50 flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-bold text-emerald-700 shadow-lg"
+        >
+          <Check className="h-4 w-4 text-emerald-600" />
+          <span>Nusxalandi</span>
+        </div>
+      )}
+
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/70">
@@ -109,37 +268,38 @@ export function MessagesCenter({ currentUser }: MessagesCenterProps) {
         ) : (
           messages.map((msg) => {
             const isOwnMessage = msg.senderId === currentUser.id;
-            const canEdit = isOwnMessage;
-            const canDelete = isOwnMessage || currentUser.role === 'ADMIN';
+            const canEdit = isOwnMessage && Boolean(msg.text);
             const isEditing = editingId === msg.id;
+            const isCopied = copiedId === msg.id;
 
-            const actionButtons =
-              (canEdit || canDelete) && !isEditing ? (
-                <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                  {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => handleStartEdit(msg)}
-                      title="Tahrirlash"
-                      aria-label="Xabarni tahrirlash"
-                      className="cursor-pointer rounded-lg border border-emerald-200 bg-white p-1.5 text-emerald-600 shadow-2xs transition-colors hover:bg-emerald-50"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
+            const actionButtons = !isEditing ? (
+              <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyMessage(msg)}
+                  title="Nusxalash (Copy)"
+                  aria-label="Nusxalash"
+                  className="cursor-pointer rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 shadow-2xs transition-colors hover:bg-slate-50 hover:text-emerald-600"
+                >
+                  {isCopied ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
                   )}
-                  {canDelete && (
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(msg.id)}
-                      title="O‘chirish"
-                      aria-label="Xabarni o‘chirish"
-                      className="cursor-pointer rounded-lg border border-rose-200 bg-white p-1.5 text-rose-500 shadow-2xs transition-colors hover:bg-rose-50 hover:text-rose-600"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              ) : null;
+                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => handleStartEdit(msg)}
+                    title="Tahrirlash"
+                    aria-label="Xabarni tahrirlash"
+                    className="cursor-pointer rounded-lg border border-emerald-200 bg-white p-1.5 text-emerald-600 shadow-2xs transition-colors hover:bg-emerald-50"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            ) : null;
 
             return (
               <div
@@ -204,7 +364,19 @@ export function MessagesCenter({ currentUser }: MessagesCenterProps) {
                     </div>
                   ) : (
                     <>
-                      <p className="text-xs leading-relaxed">{msg.text}</p>
+                      {msg.imageUrl && (
+                        <img
+                          src={msg.imageUrl}
+                          alt="Biriktirilgan rasm"
+                          onClick={() => setLightboxImage(msg.imageUrl!)}
+                          className="mb-2 max-h-64 max-w-xs cursor-zoom-in rounded-xl object-cover ring-1 ring-black/10 transition-opacity hover:opacity-95"
+                        />
+                      )}
+                      {msg.text && (
+                        <p className="select-text text-xs leading-relaxed">
+                          {msg.text}
+                        </p>
+                      )}
                       <p
                         className={`mt-1.5 text-right text-[10px] ${
                           isOwnMessage ? 'text-emerald-100' : 'text-slate-400'
@@ -229,17 +401,61 @@ export function MessagesCenter({ currentUser }: MessagesCenterProps) {
         <div ref={bottomRef} />
       </div>
 
+      {/* Pending Image Preview */}
+      {pendingImage && (
+        <div className="flex items-center gap-3 border-t border-slate-100 bg-slate-50/80 px-4 py-2.5">
+          <div className="relative">
+            <img
+              src={pendingImage}
+              alt="Preview"
+              className="h-16 w-16 rounded-xl object-cover ring-1 ring-emerald-300"
+            />
+            <button
+              type="button"
+              onClick={() => setPendingImage(null)}
+              aria-label="Rasmni olib tashlash"
+              className="absolute -top-1.5 -right-1.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-white shadow-xs hover:bg-rose-700"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+          <p className="text-xs font-medium text-slate-600">
+            Rasm biriktirildi — izoh yozib yoki to‘g‘ridan-to‘g‘ri yuboring
+          </p>
+        </div>
+      )}
+
       <form
         onSubmit={handleSend}
         className="flex items-center gap-2.5 border-t border-slate-100 bg-white p-4"
       >
         <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleFileSelected}
+          className="hidden"
+        />
+
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          title="Rasm biriktirish"
+          aria-label="Rasm biriktirish"
+          className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-600 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
+        >
+          <ImagePlus className="h-4.5 w-4.5" />
+        </button>
+
+        <input
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          onPaste={handlePaste}
           placeholder={t.messages.placeholder}
           className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
         />
+
         <button
           type="submit"
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700"
@@ -248,6 +464,29 @@ export function MessagesCenter({ currentUser }: MessagesCenterProps) {
           {t.messages.sendBtn}
         </button>
       </form>
+
+      {/* Lightbox Modal */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxImage(null)}
+            aria-label="Yopish"
+            className="fixed top-4 right-4 cursor-pointer rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={lightboxImage}
+            alt="Kattalashtirilgan rasm"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[88vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 }
