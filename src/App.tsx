@@ -44,10 +44,28 @@ function getDefaultDateForPeriod(period: PeriodType): string {
   }
 }
 
+const AUTH_VIEW_STORAGE_KEY = 'delta_crm_auth_view_v1';
+
+function loadShowLogin(): boolean {
+  try {
+    return localStorage.getItem(AUTH_VIEW_STORAGE_KEY) === 'login';
+  } catch {
+    return false;
+  }
+}
+
 export function App() {
   const { t } = useLanguage();
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(getAuthSession);
-  const [showLogin, setShowLogin] = useState(false);
+  const [showLogin, setShowLogin] = useState<boolean>(loadShowLogin);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(AUTH_VIEW_STORAGE_KEY, showLogin ? 'login' : 'landing');
+    } catch {
+      // ignore storage errors
+    }
+  }, [showLogin]);
   const [watchTarget, setWatchTargetState] = useState<AuthUser | null>(
     getWatchTarget
   );
@@ -100,6 +118,7 @@ export function App() {
   const handleLogout = () => {
     clearAuthSession();
     setWatchTargetState(null);
+    setShowLogin(true);
     setCurrentUser(null);
   };
 

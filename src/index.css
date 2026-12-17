@@ -166,6 +166,12 @@ html.dark input,
 html.dark select,
 html.dark textarea {
   color-scheme: dark;
+  background-color: #0f172a;
+}
+
+html.dark .shadow-slate-200\/60,
+html.dark .shadow-slate-200\/50 {
+  --tw-shadow-color: rgba(2, 6, 23, 0.7) !important;
 }
 
 html.dark .focus\:bg-white:focus {

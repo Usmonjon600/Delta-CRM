@@ -28,15 +28,37 @@ interface LoginPageProps {
 
 type LoginMode = 'credentials' | 'pin';
 
+const LOGIN_MODE_STORAGE_KEY = 'delta_crm_login_mode_v1';
+
+function loadStoredLoginMode(): LoginMode {
+  try {
+    return localStorage.getItem(LOGIN_MODE_STORAGE_KEY) === 'pin'
+      ? 'pin'
+      : 'credentials';
+  } catch {
+    return 'credentials';
+  }
+}
+
 export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
   const { t } = useLanguage();
-  const [mode, setMode] = useState<LoginMode>('credentials');
+  const [mode, setMode] = useState<LoginMode>(loadStoredLoginMode);
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [pinCode, setPinCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleModeChange = (nextMode: LoginMode) => {
+    setMode(nextMode);
+    setError(null);
+    try {
+      localStorage.setItem(LOGIN_MODE_STORAGE_KEY, nextMode);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const mapErrorMessage = (code: AuthErrorCode): string => {
     switch (code) {
@@ -88,12 +110,9 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
   };
 
   return (
-    <div
-      data-light-surface="true"
-      className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 px-4 py-10"
-    >
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 px-4 py-10">
       {/* Subtle decorative backdrop */}
-      <div className="pointer-events-none absolute -top-24 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-emerald-100/50 blur-3xl" />
+      <div className="pointer-events-none absolute -top-24 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-emerald-500/10 blur-3xl" />
 
       {/* Top bar: optional back button + 3-language switcher */}
       {onBack && (
@@ -140,10 +159,7 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
               type="button"
               role="tab"
               aria-selected={mode === 'credentials'}
-              onClick={() => {
-                setMode('credentials');
-                setError(null);
-              }}
+              onClick={() => handleModeChange('credentials')}
               className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${
                 mode === 'credentials'
                   ? 'bg-emerald-600 text-white shadow-xs'
@@ -158,10 +174,7 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
               type="button"
               role="tab"
               aria-selected={mode === 'pin'}
-              onClick={() => {
-                setMode('pin');
-                setError(null);
-              }}
+              onClick={() => handleModeChange('pin')}
               className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${
                 mode === 'pin'
                   ? 'bg-emerald-600 text-white shadow-xs'
@@ -188,12 +201,17 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
             {mode === 'credentials' ? (
               <>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="login-username"
+                    className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  >
                     {t.auth.loginLabel}
                   </label>
                   <div className="relative">
                     <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input
+                      id="login-username"
+                      name="username"
                       type="text"
                       autoComplete="username"
                       value={login}
@@ -205,12 +223,17 @@ export function LoginPage({ onLoginSuccess, onBack }: LoginPageProps) {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  <label
+                    htmlFor="login-password"
+                    className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  >
                     {t.auth.passwordLabel}
                   </label>
                   <div className="relative">
                     <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input
+                      id="login-password"
+                      name="password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"
                       value={password}

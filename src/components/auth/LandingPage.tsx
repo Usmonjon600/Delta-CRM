@@ -186,15 +186,15 @@ export function LandingPage({ onEnterLogin }: LandingPageProps) {
   const c = COPY[language];
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-emerald-50/30 text-slate-900">
+    <div className="min-h-screen overflow-x-hidden bg-[#0b1120] text-slate-100">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-sm">
+      <header className="sticky top-0 z-20 border-b border-slate-800/90 bg-[#0b1120]/90 backdrop-blur-md">
         <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <DeltaMark className="h-9 w-9 shrink-0" />
             <div className="leading-tight">
-              <p className="text-base font-extrabold tracking-tight text-slate-900">
-                DELTA <span className="text-emerald-600">Xizmatlar</span>
+              <p className="text-base font-extrabold tracking-tight text-white">
+                DELTA <span className="text-emerald-400">Xizmatlar</span>
               </p>
               <p className="text-[11px] font-medium text-slate-400">
                 Boshqaruv tizimi
@@ -206,7 +206,7 @@ export function LandingPage({ onEnterLogin }: LandingPageProps) {
             <button
               type="button"
               onClick={onEnterLogin}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-600/30 transition-colors hover:bg-emerald-500"
             >
               <span>{c.loginBtn}</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -216,29 +216,30 @@ export function LandingPage({ onEnterLogin }: LandingPageProps) {
       </header>
 
       {/* Hero Section */}
-      <section className="mx-auto max-w-6xl px-4 pt-12 pb-12 sm:px-6 lg:px-8 lg:pt-16">
-        <div className="mx-auto max-w-3xl text-center">
+      <section className="relative mx-auto max-w-6xl px-4 pt-12 pb-12 sm:px-6 lg:px-8 lg:pt-16">
+        <div className="pointer-events-none absolute -top-10 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-emerald-500/10 blur-3xl" />
+        <div className="relative mx-auto max-w-3xl text-center">
           {/* Prominent Centered Brand Logo Block */}
           <div className="mx-auto mb-6 flex flex-col items-center justify-center">
-            <div className="inline-flex shrink-0 items-center gap-4 rounded-3xl border border-slate-200/90 bg-white px-6 py-4 shadow-md shadow-slate-200/50">
+            <div className="inline-flex shrink-0 items-center gap-4 rounded-3xl border border-slate-800 bg-[#151e31] px-6 py-4 shadow-xl shadow-black/40">
               <DeltaMark className="h-16 w-16 shrink-0 sm:h-20 sm:w-20" />
               <div className="text-left leading-tight whitespace-nowrap">
-                <p className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                  DELTA <span className="text-emerald-600">Xizmatlar</span>
+                <p className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                  DELTA <span className="text-emerald-400">Xizmatlar</span>
                 </p>
-                <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                   <span>{c.badge}</span>
                 </p>
               </div>
             </div>
           </div>
 
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
+          <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
             {c.heroTitle}
           </h1>
 
-          <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
+          <p className="mt-4 text-sm leading-relaxed text-slate-300 sm:text-base">
             {c.heroSubtitle}
           </p>
 
@@ -246,7 +247,7 @@ export function LandingPage({ onEnterLogin }: LandingPageProps) {
             <button
               type="button"
               onClick={onEnterLogin}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-emerald-600 px-8 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 transition-all hover:bg-emerald-700 active:scale-[0.99]"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-emerald-600 px-8 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/30 transition-all hover:bg-emerald-500 active:scale-[0.99]"
             >
               <span>{c.loginBtn}</span>
               <ArrowRight className="h-4 w-4" />
@@ -257,15 +258,15 @@ export function LandingPage({ onEnterLogin }: LandingPageProps) {
 
       {/* About & Features */}
       <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs sm:p-8">
-          <h2 className="text-lg font-extrabold text-slate-900">
+        <div className="rounded-2xl border border-slate-800 bg-[#151e31] p-6 shadow-xl shadow-black/30 sm:p-8">
+          <h2 className="text-lg font-extrabold text-white">
             {c.aboutTitle}
           </h2>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-300">
             {c.aboutDesc}
           </p>
 
-          <h3 className="mt-8 text-xs font-extrabold tracking-wider text-emerald-700 uppercase">
+          <h3 className="mt-8 text-xs font-extrabold tracking-wider text-emerald-400 uppercase">
             {c.featuresTitle}
           </h3>
 
@@ -275,15 +276,15 @@ export function LandingPage({ onEnterLogin }: LandingPageProps) {
               return (
                 <div
                   key={feat.title}
-                  className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 transition-colors hover:border-emerald-200 hover:bg-emerald-50/30"
+                  className="rounded-xl border border-slate-800 bg-[#1e293b]/70 p-4 transition-colors hover:border-emerald-500/40 hover:bg-[#1e293b]"
                 >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/70">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30">
                     <Icon className="h-4.5 w-4.5" />
                   </div>
-                  <h4 className="mt-3 text-sm font-bold text-slate-900">
+                  <h4 className="mt-3 text-sm font-bold text-white">
                     {feat.title}
                   </h4>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-300">
                     {feat.desc}
                   </p>
                 </div>
@@ -295,7 +296,7 @@ export function LandingPage({ onEnterLogin }: LandingPageProps) {
 
       {/* Roles / Use Cases */}
       <section className="mx-auto max-w-6xl px-4 py-8 pb-16 sm:px-6 lg:px-8">
-        <h2 className="mb-4 text-sm font-extrabold tracking-wider text-slate-700 uppercase">
+        <h2 className="mb-4 text-sm font-extrabold tracking-wider text-slate-300 uppercase">
           {c.rolesTitle}
         </h2>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -304,18 +305,18 @@ export function LandingPage({ onEnterLogin }: LandingPageProps) {
             return (
               <div
                 key={item.role}
-                className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-2xs"
+                className="rounded-2xl border border-slate-800 bg-[#151e31] p-6 shadow-xl shadow-black/25"
               >
                 <div className="flex items-center justify-between">
-                  <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 ring-1 ring-emerald-200/80">
+                  <span className="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[11px] font-extrabold text-emerald-400 ring-1 ring-emerald-500/30">
                     {item.role}
                   </span>
-                  <Icon className="h-5 w-5 text-emerald-600" />
+                  <Icon className="h-5 w-5 text-emerald-400" />
                 </div>
-                <h3 className="mt-4 text-base font-bold text-slate-900">
+                <h3 className="mt-4 text-base font-bold text-white">
                   {item.title}
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
                   {item.desc}
                 </p>
               </div>
@@ -325,7 +326,7 @@ export function LandingPage({ onEnterLogin }: LandingPageProps) {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200/80 bg-white py-5 text-center text-xs font-medium text-slate-500">
+      <footer className="border-t border-slate-800/90 bg-[#0b1120] py-5 text-center text-xs font-medium text-slate-400">
         {c.footerText}
       </footer>
     </div>
