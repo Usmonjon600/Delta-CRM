@@ -32,6 +32,8 @@ export interface OperatorOrder {
   createdDate: string; // YYYY-MM-DD
   createdAt: string; // HH:MM
   approvedAt?: number;
+  cashierId?: string;
+  cashierName?: string;
   approvalStatus: OrderApprovalStatus;
 }
 
@@ -130,13 +132,65 @@ export function saveOperatorOrder(
 
 export function updateOperatorOrderStatus(
   orderId: string,
-  approvalStatus: 'APPROVED' | 'REJECTED'
+  approvalStatus: 'APPROVED' | 'REJECTED',
+  cashier?: { id: string; fullName: string }
 ): OperatorOrder[] {
   const current = getOperatorOrders();
   const now = Date.now();
   const next = current.map((ord) =>
-    ord.id === orderId ? { ...ord, approvalStatus, approvedAt: now } : ord
+    ord.id === orderId
+      ? {
+          ...ord,
+          approvalStatus,
+          approvedAt: now,
+          ...(cashier
+            ? { cashierId: cashier.id, cashierName: cashier.fullName }
+            : {}),
+        }
+      : ord
   );
+  persistOrders(next);
+  return next;
+}
+
+export function updateOperatorOrderDetails(
+  orderId: string,
+  updates: Partial<
+    Pick<
+      OperatorOrder,
+      | 'clientName'
+      | 'clientPhone'
+      | 'clientAddress'
+      | 'totalAmount'
+      | 'paymentMethod'
+      | 'approvalStatus'
+    >
+  >
+): OperatorOrder[] {
+  const current = getOperatorOrders();
+  const next = current.map((ord) => {
+    if (ord.id !== orderId) return ord;
+    const nextTotal =
+      typeof updates.totalAmount === 'number' && Number.isFinite(updates.totalAmount)
+        ? Math.max(0, updates.totalAmount)
+        : ord.totalAmount;
+    const nextProfit = Math.max(0, nextTotal - ord.totalFee);
+    const nextShare = Math.round((nextTotal * ord.sharePercent) / 100);
+    return {
+      ...ord,
+      ...updates,
+      totalAmount: nextTotal,
+      profitAmount: nextProfit,
+      operatorShareAmount: nextShare,
+    };
+  });
+  persistOrders(next);
+  return next;
+}
+
+export function deleteOperatorOrder(orderId: string): OperatorOrder[] {
+  const current = getOperatorOrders();
+  const next = current.filter((ord) => ord.id !== orderId);
   persistOrders(next);
   return next;
 }

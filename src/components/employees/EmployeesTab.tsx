@@ -221,6 +221,7 @@ export function EmployeesTab({
         <EmployeeFormModal
           key={editingEmployee?.id ?? 'new'}
           employee={editingEmployee}
+          existingEmployees={employees}
           existingLogins={employees.map((e) => e.login)}
           nextCode={nextCode}
           onClose={() => {

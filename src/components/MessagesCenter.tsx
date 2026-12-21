@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Check,
+  ClipboardCheck,
   Copy,
   ImagePlus,
   MessageSquare,
@@ -18,6 +19,13 @@ import {
   updateMessage,
   type ChatMessage,
 } from '../services/messagesService';
+import {
+  getTasks,
+  TASKS_STORAGE_KEY,
+  TASKS_SYNC_EVENT,
+  type TaskDirective,
+} from '../services/tasksService';
+import { TasksControlTab } from './TasksControlTab';
 
 interface MessagesCenterProps {
   currentUser: AuthUser;
@@ -90,7 +98,9 @@ async function copyImageToClipboard(dataUrl: string): Promise<boolean> {
 
 export function MessagesCenter({ currentUser }: MessagesCenterProps) {
   const { t } = useLanguage();
+  const [activeTab, setActiveTab] = useState<'chat' | 'tasks'>('chat');
   const [messages, setMessages] = useState<ChatMessage[]>(getMessages);
+  const [tasks, setTasks] = useState<TaskDirective[]>(getTasks);
   const [draft, setDraft] = useState('');
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
@@ -106,19 +116,39 @@ export function MessagesCenter({ currentUser }: MessagesCenterProps) {
       setMessages(getMessages());
     };
 
+    const syncTasks = () => {
+      setTasks(getTasks());
+    };
+
     const handleStorage = (e: StorageEvent) => {
       if (e.key === MESSAGES_STORAGE_KEY || e.key === null) {
         syncMessages();
+      }
+      if (e.key === TASKS_STORAGE_KEY || e.key === null) {
+        syncTasks();
       }
     };
 
     window.addEventListener('storage', handleStorage);
     window.addEventListener(MESSAGES_SYNC_EVENT, syncMessages);
+    window.addEventListener(TASKS_SYNC_EVENT, syncTasks);
     return () => {
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener(MESSAGES_SYNC_EVENT, syncMessages);
+      window.removeEventListener(TASKS_SYNC_EVENT, syncTasks);
     };
   }, []);
+
+  const activeTasksCount =
+    currentUser.role === 'ADMIN'
+      ? tasks.filter((t) => t.status === 'PENDING' || t.status === 'SUBMITTED')
+          .length
+      : tasks.filter(
+          (t) =>
+            (t.assignedToUserId === currentUser.id ||
+              (currentUser.code && t.assignedToCode === currentUser.code)) &&
+            (t.status === 'PENDING' || t.status === 'REJECTED')
+        ).length;
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -230,7 +260,9 @@ export function MessagesCenter({ currentUser }: MessagesCenterProps) {
   return (
     <div
       onPaste={handlePaste}
-      className="relative mx-auto max-w-4xl overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
+      className={`relative mx-auto overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs transition-all ${
+        activeTab === 'tasks' ? 'max-w-6xl' : 'max-w-4xl'
+      }`}
     >
       {copyToast && (
         <div
@@ -259,6 +291,49 @@ export function MessagesCenter({ currentUser }: MessagesCenterProps) {
           {currentUser.fullName} · {currentUser.role}
         </span>
       </div>
+
+      {/* Main Tabs: JAMOA CHATI & VAZIFALAR & NAZORAT */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50/70 px-6 pt-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('chat')}
+          className={`inline-flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-extrabold tracking-wide uppercase transition-colors ${
+            activeTab === 'chat'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <MessageSquare className="h-3.5 w-3.5" />
+          <span>JAMOA CHATI</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('tasks')}
+          className={`inline-flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-extrabold tracking-wide uppercase transition-colors ${
+            activeTab === 'tasks'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <ClipboardCheck className="h-3.5 w-3.5" />
+          <span>VAZIFALAR &amp; NAZORAT</span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+              activeTab === 'tasks'
+                ? 'bg-emerald-600 text-white'
+                : 'bg-slate-600 text-white'
+            }`}
+          >
+            {activeTasksCount}
+          </span>
+        </button>
+      </div>
+
+      {activeTab === 'tasks' ? (
+        <TasksControlTab currentUser={currentUser} tasks={tasks} />
+      ) : (
+        <>
 
       <div className="h-[440px] space-y-3 overflow-y-auto bg-slate-50/50 p-6">
         {messages.length === 0 ? (
@@ -464,6 +539,8 @@ export function MessagesCenter({ currentUser }: MessagesCenterProps) {
           {t.messages.sendBtn}
         </button>
       </form>
+        </>
+      )}
 
       {/* Lightbox Modal */}
       {lightboxImage && (

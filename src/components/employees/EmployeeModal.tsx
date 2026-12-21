@@ -36,6 +36,7 @@ export type EmployeeFormPayload = {
 
 interface EmployeeFormModalProps {
   employee: Employee | null;
+  existingEmployees?: Employee[];
   existingLogins: string[];
   nextCode: string;
   onClose: () => void;
@@ -128,6 +129,7 @@ function readFileAsDataUrl(
 
 export function EmployeeFormModal({
   employee,
+  existingEmployees = [],
   existingLogins,
   nextCode,
   onClose,
@@ -155,6 +157,39 @@ export function EmployeeFormModal({
   );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const otherEmployees = existingEmployees.filter((e) => e.id !== employee?.id);
+
+  const trimmedLoginLive = login.trim();
+  const normalizedLoginLive = trimmedLoginLive.toLowerCase();
+  const isDuplicateLoginLive =
+    trimmedLoginLive.length > 0 &&
+    (otherEmployees.length > 0
+      ? otherEmployees.some(
+          (e) => e.login.trim().toLowerCase() === normalizedLoginLive
+        )
+      : existingLogins.some(
+          (existing) =>
+            existing.trim().toLowerCase() === normalizedLoginLive &&
+            existing.trim().toLowerCase() !== employee?.login.trim().toLowerCase()
+        ));
+  const isMissingDeltaDomainLive =
+    !isEditing &&
+    trimmedLoginLive.length > 0 &&
+    !normalizedLoginLive.endsWith('@delta.uz');
+
+  const loginError = isDuplicateLoginLive
+    ? 'Bu login allaqachon mavjud!'
+    : isMissingDeltaDomainLive
+      ? "@delta.uz qo'yish shart!"
+      : null;
+
+  const trimmedPinLive = pinCode.trim();
+  const isDuplicatePinLive =
+    trimmedPinLive.length > 0 &&
+    otherEmployees.some((e) => (e.pinCode ?? '').trim() === trimmedPinLive);
+
+  const pinError = isDuplicatePinLive ? 'Bu PIN-kod allaqachon mavjud!' : null;
 
   const handleSalaryTypeChange = (nextType: SalaryType) => {
     setSalaryType(nextType);
@@ -187,14 +222,13 @@ export function EmployeeFormModal({
       return;
     }
 
-    const normalizedLogin = trimmedLogin.toLowerCase();
-    const duplicateLogin = existingLogins.some(
-      (existing) =>
-        existing.toLowerCase() === normalizedLogin &&
-        existing.toLowerCase() !== employee?.login.toLowerCase()
-    );
-    if (duplicateLogin) {
-      setError('Ushbu login tizimda allaqachon mavjud. Boshqa login kiriting.');
+    if (isDuplicateLoginLive) {
+      setError('Bu login allaqachon mavjud!');
+      return;
+    }
+
+    if (isMissingDeltaDomainLive) {
+      setError("@delta.uz qo'yish shart!");
       return;
     }
 
@@ -220,6 +254,12 @@ export function EmployeeFormModal({
     const trimmedPin = pinCode.trim();
     if (trimmedPin && !/^\d{4}$/.test(trimmedPin)) {
       setError("Maxsus PIN-KOD aniq 4 ta raqamdan iborat bo'lishi kerak.");
+      return;
+    }
+
+    const effectivePin = trimmedPin || '7777';
+    if (otherEmployees.some((e) => (e.pinCode ?? '').trim() === effectivePin)) {
+      setError('Bu PIN-kod allaqachon mavjud!');
       return;
     }
 
@@ -308,10 +348,22 @@ export function EmployeeFormModal({
                 type="text"
                 required
                 value={login}
-                onChange={(e) => setLogin(e.target.value)}
+                onChange={(e) => {
+                  setLogin(e.target.value);
+                  if (error) setError(null);
+                }}
                 placeholder="Masalan: jasur@delta.uz"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:ring-2 ${
+                  loginError
+                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15'
+                    : 'border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/15'
+                }`}
               />
+              {loginError && (
+                <p className="mt-1 text-xs font-semibold text-red-500">
+                  {loginError}
+                </p>
+              )}
             </div>
 
             {/* 3. Tizim Paroli */}
@@ -468,12 +520,22 @@ export function EmployeeFormModal({
                 inputMode="numeric"
                 maxLength={4}
                 value={pinCode}
-                onChange={(e) =>
-                  setPinCode(e.target.value.replace(/\D/g, '').slice(0, 4))
-                }
+                onChange={(e) => {
+                  setPinCode(e.target.value.replace(/\D/g, '').slice(0, 4));
+                  if (error) setError(null);
+                }}
                 placeholder="masalan: 7777"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm tracking-widest text-slate-900 outline-none placeholder:tracking-normal placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 font-mono text-sm tracking-widest text-slate-900 outline-none placeholder:tracking-normal placeholder:text-slate-400 focus:ring-2 ${
+                  pinError
+                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15'
+                    : 'border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/15'
+                }`}
               />
+              {pinError && (
+                <p className="mt-1 text-xs font-semibold text-red-500">
+                  {pinError}
+                </p>
+              )}
             </div>
 
             {/* 7 & 8. Ish Boshlash & Ish Yakunlash */}

@@ -42,6 +42,10 @@ export interface JournalTransactionItem {
   employeeId?: string;
   employeeName: string;
   employeeRole: string;
+  cashierId?: string;
+  cashierName?: string;
+  operatorId?: string;
+  operatorName?: string;
   method: 'cash' | 'card' | 'debt';
   methodLabel: string;
   amount: number;
@@ -154,8 +158,11 @@ export function buildJournalItems(
         typeLabel: isApproved ? 'KIRIM' : 'RAD ETILDI',
         description: `${o.clientName}${servicesSummary ? ` · ${servicesSummary}` : ''}`,
         employeeId: o.operatorId,
-        employeeName: o.operatorName,
+        employeeName: emp?.fullName ?? o.operatorName,
         employeeRole: emp?.role ?? 'OPERATOR',
+        operatorId: o.operatorId,
+        operatorName: emp?.fullName ?? o.operatorName,
+        cashierName: '—',
         method,
         methodLabel: o.paymentMethod,
         amount: Number(o.totalAmount) || 0,
@@ -169,12 +176,25 @@ export function buildJournalItems(
     .map((e) => {
     const targetEmp = e.selectedEmployeeId
       ? empById.get(e.selectedEmployeeId)
-      : e.cashierName
-        ? empByName.get(e.cashierName.toLowerCase())
+      : e.selectedEmployeeName
+        ? empByName.get(e.selectedEmployeeName.toLowerCase())
         : undefined;
 
-    const actorName = e.selectedEmployeeName || e.cashierName || 'Kassir';
-    const actorRole = targetEmp?.role ?? 'CASHIER';
+    let cashierEmp = e.cashierId
+      ? empById.get(e.cashierId)
+      : e.cashierCode
+        ? employees.find((x) => x.code === e.cashierCode)
+        : e.cashierName
+          ? empByName.get(e.cashierName.toLowerCase())
+          : undefined;
+    if (!cashierEmp && e.cashierName?.trim().toLowerCase() === 'nilufar alimova') {
+      cashierEmp = employees.find((x) => x.role === 'CASHIER');
+    }
+
+    const resolvedCashierName = cashierEmp?.fullName || e.cashierName || 'Kassir';
+    const resolvedTargetName = targetEmp?.fullName || e.selectedEmployeeName;
+    const actorName = resolvedTargetName || resolvedCashierName;
+    const actorRole = targetEmp?.role ?? cashierEmp?.role ?? 'CASHIER';
 
     return {
       id: `trs-${e.id}`,
@@ -193,9 +213,13 @@ export function buildJournalItems(
         e.description && e.description !== e.operationType
           ? `${e.operationType} — ${e.description}`
           : e.operationType,
-      employeeId: e.selectedEmployeeId || targetEmp?.id,
+      employeeId: e.selectedEmployeeId || targetEmp?.id || cashierEmp?.id,
       employeeName: actorName,
       employeeRole: actorRole,
+      cashierId: cashierEmp?.id ?? e.cashierId,
+      cashierName: resolvedCashierName,
+      operatorId: targetEmp?.id ?? e.selectedEmployeeId,
+      operatorName: resolvedTargetName || '—',
       method: e.method,
       methodLabel:
         e.type === 'transfer'

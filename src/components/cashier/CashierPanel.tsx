@@ -59,6 +59,7 @@ import { BrandLogo } from '../BrandLogo';
 import { ConfirmCloseShiftModal } from '../ConfirmCloseShiftModal';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import { MessagesCenter } from '../MessagesCenter';
+import { ReceiptModal } from '../ReceiptModal';
 import { ClientsPanel } from '../clients/ClientsPanel';
 import { ShiftPinModal } from '../operator/ShiftPinModal';
 import { SettingsPanel } from '../settings/SettingsPanel';
@@ -144,6 +145,7 @@ export function CashierPanel({
     CashierTreasuryNotification[]
   >(getCashierNotifications);
   const [submitToast, setSubmitToast] = useState<string | null>(null);
+  const [receiptOrder, setReceiptOrder] = useState<OperatorOrder | null>(null);
 
   const [shift, setShift] = useState<OperatorShiftState>(() =>
     loadShiftState(currentUser.id)
@@ -246,9 +248,16 @@ export function CashierPanel({
   }, []);
 
   const handleApproveOrder = (orderId: string) => {
-    const updated = updateOperatorOrderStatus(orderId, 'APPROVED');
+    const updated = updateOperatorOrderStatus(orderId, 'APPROVED', {
+      id: currentUser.id,
+      fullName: currentUser.fullName,
+    });
     setOrders(updated);
     setSummary(getTreasurySummary());
+    const approved = updated.find((o) => o.id === orderId);
+    if (approved) {
+      setReceiptOrder(approved);
+    }
   };
 
   const handleRejectOrder = (orderId: string) => {
@@ -584,8 +593,8 @@ export function CashierPanel({
 
                 <CashierKpiCards summary={summary} />
 
-                <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-                  <div className="xl:col-span-8">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                  <div className="lg:col-span-8 xl:col-span-9">
                     <PendingApprovalsSection
                       orders={orders}
                       treasuryEntries={treasuryEntries}
@@ -593,7 +602,7 @@ export function CashierPanel({
                       onReject={handleRejectOrder}
                     />
                   </div>
-                  <div className="xl:col-span-4">
+                  <div className="lg:col-span-4 xl:col-span-3">
                     <ManualEntryCard onSubmitEntry={handleManualEntry} />
                   </div>
                 </div>
@@ -660,6 +669,14 @@ export function CashierPanel({
           treasuryEntries={treasuryEntries}
           cashierName={currentUser.fullName}
           onClose={() => setDailyReportOpen(false)}
+        />
+      )}
+
+      {receiptOrder && (
+        <ReceiptModal
+          order={receiptOrder}
+          cashierName={currentUser.fullName}
+          onClose={() => setReceiptOrder(null)}
         />
       )}
     </>

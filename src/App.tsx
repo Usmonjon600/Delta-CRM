@@ -14,6 +14,7 @@ import { LoginPage } from './components/auth/LoginPage';
 import { CashierPanel } from './components/cashier/CashierPanel';
 import { ClientsPanel } from './components/clients/ClientsPanel';
 import { EmployeesPanel } from './components/employees/EmployeesPanel';
+import { FinancialConfirmationCenter } from './components/finance/FinancialConfirmationCenter';
 import { OperatorPanel } from './components/operator/OperatorPanel';
 import { ServiceTypesPanel } from './components/services/ServiceTypesPanel';
 import { SettingsPanel } from './components/settings/SettingsPanel';
@@ -391,12 +392,7 @@ export function App() {
 
           {activeSection === 'settings' && <SettingsPanel />}
 
-          {activeSection === 'finance' && (
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-10 text-center shadow-2xs">
-              <h2 className="text-lg font-bold text-slate-900">{meta.title}</h2>
-              <p className="mt-1 text-sm text-slate-500">{meta.subtitle}</p>
-            </div>
-          )}
+          {activeSection === 'finance' && <FinancialConfirmationCenter />}
         </main>
       </div>
     </div>
