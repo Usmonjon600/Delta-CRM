@@ -594,7 +594,7 @@ export function CashierPanel({
                 <CashierKpiCards summary={summary} />
 
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                  <div className="lg:col-span-8 xl:col-span-9">
+                  <div className="min-w-0 lg:col-span-8 xl:col-span-9">
                     <PendingApprovalsSection
                       orders={orders}
                       treasuryEntries={treasuryEntries}
@@ -602,7 +602,7 @@ export function CashierPanel({
                       onReject={handleRejectOrder}
                     />
                   </div>
-                  <div className="lg:col-span-4 xl:col-span-3">
+                  <div className="min-w-0 lg:col-span-4 xl:col-span-3">
                     <ManualEntryCard onSubmitEntry={handleManualEntry} />
                   </div>
                 </div>

@@ -174,9 +174,9 @@ export function EmployeeFormModal({
             existing.trim().toLowerCase() !== employee?.login.trim().toLowerCase()
         ));
   const isMissingDeltaDomainLive =
-    !isEditing &&
     trimmedLoginLive.length > 0 &&
-    !normalizedLoginLive.endsWith('@delta.uz');
+    (!normalizedLoginLive.endsWith('@delta.uz') ||
+      normalizedLoginLive.slice(0, -'@delta.uz'.length).trim().length === 0);
 
   const loginError = isDuplicateLoginLive
     ? 'Bu login allaqachon mavjud!'
@@ -344,6 +344,11 @@ export function EmployeeFormModal({
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                 Login (Email yoki Username) <span className="text-rose-500">*</span>
               </label>
+              {loginError && (
+                <p className="mb-1 text-xs font-semibold text-red-500">
+                  {loginError}
+                </p>
+              )}
               <input
                 type="text"
                 required
@@ -359,11 +364,6 @@ export function EmployeeFormModal({
                     : 'border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/15'
                 }`}
               />
-              {loginError && (
-                <p className="mt-1 text-xs font-semibold text-red-500">
-                  {loginError}
-                </p>
-              )}
             </div>
 
             {/* 3. Tizim Paroli */}

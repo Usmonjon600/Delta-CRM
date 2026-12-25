@@ -321,7 +321,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emptyState: 'Hozircha xizmat turlari kiritilmagan.',
       columns: {
         name: 'Xizmat turi',
-        price: 'Narxi',
+        price: 'Boji / tannarxi',
         actions: 'Amallar',
       },
       actions: {
@@ -333,7 +333,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         editTitle: 'Xizmatni tahrirlash',
         nameLabel: 'Xizmat turi',
         namePlaceholder: 'Masalan: Viza konsultatsiyasi',
-        priceLabel: 'Narxi (so‘m)',
+        priceLabel: 'Boji / tannarxi (so‘m)',
         cancel: 'Bekor qilish',
         save: 'Saqlash',
         validationError: 'Xizmat turi va narxini to‘g‘ri kiriting.',
@@ -496,7 +496,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emptyState: 'No service types added yet.',
       columns: {
         name: 'Service Type',
-        price: 'Price',
+        price: 'Fee / Cost',
         actions: 'Actions',
       },
       actions: {
@@ -508,7 +508,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         editTitle: 'Edit Service',
         nameLabel: 'Service Type',
         namePlaceholder: 'e.g. Visa Consultation',
-        priceLabel: 'Price (UZS)',
+        priceLabel: 'Fee / Cost (UZS)',
         cancel: 'Cancel',
         save: 'Save',
         validationError: 'Please enter a valid service type and price.',
@@ -671,7 +671,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       emptyState: 'Виды услуг пока не добавлены.',
       columns: {
         name: 'Вид услуги',
-        price: 'Цена',
+        price: 'Пошлина / Себестоимость',
         actions: 'Действия',
       },
       actions: {
@@ -683,7 +683,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         editTitle: 'Редактировать услугу',
         nameLabel: 'Вид услуги',
         namePlaceholder: 'Например: Визовая консультация',
-        priceLabel: 'Цена (UZS)',
+        priceLabel: 'Пошлина / Себестоимость (UZS)',
         cancel: 'Отмена',
         save: 'Сохранить',
         validationError: 'Введите корректный вид услуги и цену.',
