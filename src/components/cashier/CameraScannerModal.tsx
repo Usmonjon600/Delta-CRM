@@ -64,6 +64,7 @@ export function CameraScannerModal({
     let cancelled = false;
     let rafId: number | null = null;
     let timerId: number | null = null;
+    let startDelayId: number | null = null;
     let detected = false;
 
     const finishWithResult = (text: string) => {
@@ -79,12 +80,38 @@ export function CameraScannerModal({
       setCameraError(null);
 
       try {
+        if (window.isSecureContext === false) {
+          setCameraError(
+            "Kamera faqat HTTPS yoki localhost orqali ishlaydi."
+          );
+          setIsStarting(false);
+          return;
+        }
+
         if (!navigator.mediaDevices?.getUserMedia) {
           setCameraError(
             "Brauzer kamerani qo'llab-quvvatlamaydi (yoki HTTPS/localhost talab qilinadi)."
           );
           setIsStarting(false);
           return;
+        }
+
+        if (navigator.permissions?.query) {
+          try {
+            const perm = await navigator.permissions.query({
+              name: 'camera' as PermissionName,
+            });
+            if (cancelled) return;
+            if (perm.state === 'denied') {
+              setCameraError(
+                "Kameradan foydalanishga ruxsat rad etilgan. Brauzer manzil satri chapidagi qulf/kamera belgisidan kamera ruxsatini yoqing va 'Qayta urinish' ni bosing."
+              );
+              setIsStarting(false);
+              return;
+            }
+          } catch {
+            // permissions.query('camera') not supported in all browsers
+          }
         }
 
         let stream: MediaStream;
@@ -94,6 +121,7 @@ export function CameraScannerModal({
             audio: false,
           });
         } catch {
+          if (cancelled) return;
           stream = await navigator.mediaDevices.getUserMedia({
             video: true,
             audio: false,
@@ -187,29 +215,40 @@ export function CameraScannerModal({
         const errName = err instanceof Error ? err.name : '';
         if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
           setCameraError(
-            "Kameradan foydalanishga ruxsat rad etildi. Brauzer manzil satridan kamera ruxsatini yoqing."
+            "Kameradan foydalanishga ruxsat rad etildi. Brauzer manzil satri chapidagi qulf/kamera belgisidan ruxsatni yoqing va 'Qayta urinish' ni bosing."
           );
         } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
-          setCameraError(
-            "Qurilmada kamera topilmadi. Chek rasmini yuklashingiz yoki ID ni qo'lda kiritishingiz mumkin."
-          );
+          setCameraError("Qurilmada kamera topilmadi.");
         } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
           setCameraError(
-            "Kamera boshqa dastur tomonidan band qilingan. Uni yopib qayta urining."
+            "Kamera boshqa dastur tomonidan band. Uni yopib qayta urining."
+          );
+        } else if (errName === 'OverconstrainedError') {
+          setCameraError(
+            "Kamera o'lchami mos kelmadi. 'Qayta urinish' tugmasini bosing."
+          );
+        } else if (errName === 'SecurityError') {
+          setCameraError(
+            "Kamera faqat HTTPS yoki localhost orqali ishlaydi."
           );
         } else {
           setCameraError(
-            "Kamerani ishga tushirib bo'lmadi. Chek rasmini yuklashingiz yoki qo'lda ID kiritishingiz mumkin."
+            `Kamerani ishga tushirib bo'lmadi${errName ? ` (${errName})` : ''}. Chek rasmini yuklashingiz yoki ID ni qo'lda kiritishingiz mumkin.`
           );
         }
         setIsStarting(false);
       }
     };
 
-    void startCamera();
+    startDelayId = window.setTimeout(() => {
+      if (!cancelled) {
+        void startCamera();
+      }
+    }, 40);
 
     return () => {
       cancelled = true;
+      if (startDelayId !== null) clearTimeout(startDelayId);
       if (rafId !== null) cancelAnimationFrame(rafId);
       if (timerId !== null) clearTimeout(timerId);
       stopStream();
